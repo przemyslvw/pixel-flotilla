@@ -66,6 +66,34 @@ CCCCC.......
 """,
 }
 
+# Hull colors per agent: the body (C) and its stripes (G) are recolored, windows stay plum.
+# Taken from the logos (LobeHub color SVGs): Kimi is a white "K" (dark mode) with a #027AFF dot,
+# Antigravity a #3186FF arch fading into Google green, yellow and red at the top.
+# The body may be a function (x, y, w, h) -> color for a gradient; stripes may be a list of
+# colors, cycled over the G pixels. An optional third color replaces
+# the plum windows, bridge and dome (P).
+# The mod picks the color from the agent's app (main.js TINT), the hull shape stays random.
+TINTS = {
+    "claude": ((0xD9, 0x77, 0x57, 255), (0xF2, 0xB0, 0x8E, 255)),  # Claude orange
+    "codex": ((0x74, 0xAA, 0x9C, 255), (0xB4, 0xD8, 0xCB, 255)),  # OpenAI green
+    "kimi": ((0xF2, 0xF2, 0xF2, 255), (0x14, 0x14, 0x14, 255),
+             (0x02, 0x7A, 0xFF, 255)),  # Kimi: white, black stripes like the "K", blue windows like the dot
+    "agy": (lambda x, y, w, h: agy_body(x, y, w, h), (0x74, 0x9B, 0xFF, 255)),  # Antigravity
+    "other": (PAL["C"], PAL["G"]),  # cream, the theme's own
+}
+
+def agy_body(x, y, w, h):
+    """The Antigravity arch as a hull: blue below, the top fading from green (tail) through
+    yellow to red (nose), like the logo's gradient; the lowest row a lighter blue."""
+    blue, light = (0x31, 0x86, 0xFF, 255), (0x74, 0x9B, 0xFF, 255)
+    if y >= h - 1:
+        return light
+    if y > (h - 1) * 0.4:
+        return blue
+    u = (x + 0.5) / w
+    return (0x00, 0xB9, 0x5C, 255) if u < 0.4 else (0xFF, 0xE4, 0x32, 255) if u < 0.65 else (0xFC, 0x41, 0x3D, 255)
+
+
 # Engine flames, two frames each, drawn left of the hull (rows match the hull's middle).
 FLAMES = {
     "claude": ("""
@@ -128,14 +156,24 @@ GGGGGGG
 }
 
 
-def grid(text):
+def grid(text, tint=None):
+    stripes = tint[1] if tint and isinstance(tint[1], list) else None
+    pal = dict(PAL, C=tint[0], G=stripes[0] if stripes else tint[1]) if tint else PAL
+    if tint and len(tint) > 2:
+        pal["P"] = tint[2]
+    k = 0
     rows = [r for r in text.strip("\n").split("\n")]
     w = max(len(r) for r in rows)
     img = Image.new("RGBA", (w, len(rows)), (0, 0, 0, 0))
     for y, row in enumerate(rows):
         for x, ch in enumerate(row):
-            if PAL.get(ch):
-                img.putpixel((x, y), PAL[ch])
+            if ch == "G" and stripes:
+                img.putpixel((x, y), stripes[k % len(stripes)])
+                k += 1
+            elif ch == "C" and callable(pal["C"]):
+                img.putpixel((x, y), pal["C"](x, y, w, len(rows)))
+            elif pal.get(ch):
+                img.putpixel((x, y), pal[ch])
     return img
 
 
@@ -261,8 +299,10 @@ def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     sizes = {}
-    for name, art in SHIPS.items():
-        sizes[name] = save(grid(art), out / f"ship-{name}.png", mirror=True)
+    for tint, colors in TINTS.items():
+        (out / "ships" / tint).mkdir(parents=True, exist_ok=True)
+        for name, art in SHIPS.items():
+            sizes[name] = save(grid(art, colors), out / "ships" / tint / f"ship-{name}.png", mirror=True)
     for name, frames in FLAMES.items():
         for i, art in enumerate(frames):
             sizes[f"flame-{name}-{i}"] = save(grid(art), out / f"flame-{name}-{i}.png", mirror=True)

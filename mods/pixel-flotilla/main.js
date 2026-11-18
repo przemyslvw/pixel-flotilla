@@ -1,5 +1,6 @@
 // pixel-flotilla: a strip of space under the terminals where every agent is a pixel ship.
 // Each agent gets a random hull when it first shows up (cruiser, interceptor, saucer, shuttle),
+// painted in its agent's color (Claude orange, Codex green, Kimi white with blue, agy in the Antigravity gradient, others cream),
 // different from the others' while there are enough. A Claude agent with the hook keeps it for its
 // whole session (a new session, also after /clear, draws again); others keep it per terminal.
 // The draw is saved with setShared, so it survives mod reloads and Herdr restarts.
@@ -30,6 +31,10 @@ const HULLS = [
   { kind: "agy", w: 48, h: 18, glow: { w: 42, h: 6 } }, // saucer
   { kind: "other", w: 36, h: 15, flame: { w: 6, h: 9 } }, // shuttle
 ];
+// Hull color per agent app: art/ships/<tint>/ (tools/gen_sprites.py TINTS). Escorts get the same color.
+const TINT = { "claude-code": "claude", codex: "codex", "kimi-code": "kimi", antigravity: "agy" };
+const TINT_COLOR = { claude: "#d97757", codex: "#74aa9c", kimi: "#027aff", agy: "#3186ff", other: "#dcb860" };
+const tintOf = (app) => TINT[app] ?? "other";
 const LABEL = { "claude-code": "Claude", "kimi-code": "Kimi", antigravity: "agy" };
 const ACT_LABEL = {
   en: { think: "thinking", scan: "scanning", build: "building", run: "mining", test: "testing", web: "listening", compact: "refuelling" },
@@ -332,7 +337,7 @@ export default class Flotilla extends View {
       body.child(frameA(gl(0), p)).child(frameB(gl(1), p));
     }
 
-    body.child(image(`${ART}/ship-${s.kind}${sfx}.png`).absolute().left(0).top(0).w(s.w).h(s.h));
+    body.child(image(`${ART}/ships/${tintOf(a.app)}/ship-${s.kind}${sfx}.png`).absolute().left(0).top(0).w(s.w).h(s.h));
 
     // Badges: red "!" blinks while it waits for you, gold "?" when it finished.
     if (a.status === "blocked") {
@@ -393,11 +398,12 @@ export default class Flotilla extends View {
       const spot = this.spots.get(a.address);
       const hull = this.hulls.get(a.address);
       if (!subs || !spot || !hull) continue;
+      const color = TINT_COLOR[tintOf(a.app)];
       const back = spot.left ? 1 : -1;
       for (let k = 0; k < subs; k++) {
         const ex = spot.left ? spot.x + hull.w + 8 + k * 9 : spot.x - 12 - k * 9;
         const ey = spot.y + hull.h / 2 - 2 + (k % 2 ? 7 : -7) * (1 + (k >> 1));
-        escorts.push(div().id(`escort-${a.address}-${k}`).absolute().left(ex + back).top(ey).w(4).h(4).bg(C.gold)
+        escorts.push(div().id(`escort-${a.address}-${k}`).absolute().left(ex + back).top(ey).w(4).h(4).bg(color)
           .transition("left", { duration: TICK + 350 + k * 250, easing: "ease-in-out" })
           .transition("top", { duration: TICK + 350 + k * 250, easing: "ease-in-out" }));
       }

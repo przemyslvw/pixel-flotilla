@@ -11,6 +11,9 @@ little ship.
   saucer or shuttle), a different one from the others while there are enough, and keeps it:
   a Claude Code agent with the hook for its whole session (a new session or `/clear` draws a
   new ship), other agents for as long as their terminal lives, also across Herdr restarts.
+  The hull's color tells the agent, after its logo: Claude orange, Codex green, Kimi white
+  with black and blue, agy in the Antigravity
+  gradient (green, yellow and red on top, blue below), anything else cream.
   The label under it says which agent it is and in which space.
 - **The ship shows the agent's status.** Working: it patrols the strip with its engine lit.
   Blocked (waiting for you): it stops and a red `!` blinks over it. Done: it flies back to the
