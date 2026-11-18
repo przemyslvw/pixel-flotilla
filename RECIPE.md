@@ -35,12 +35,17 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
     bottom, 200 cream and gold pixel stars;
   - 46 extra stars at random places (3 px dots, some 6 px, 15% as 9 px crosses; cream or gold)
     that blink at random;
-  - the station at left 14, top 9 (102x90): a cream ring with gold flecks, plum spokes, a cream
-    core, gold solar arms; a 6 px gold light at its centre pulsing every 1.6 s;
+  - the home planet, drawn over the stars at left -114, top -60 (246x246, sprite `station.png`):
+    a big Earth whose centre sits just past the strip's left edge, so only its right slice shows
+    (to about x 130), clipped top and bottom; lit from the upper right, blue seas (`#8c9bc4`),
+    green continents (`#a9b56e`), cream clouds, a light-blue atmosphere on the lit limb; the
+    night side (lower left) in dark blue and olive behind a dithered terminator; a 3 px gold city
+    light on the night side at left 63, top 96 pulsing every 1.6 s;
   - five plum asteroids (24-60 px, cream rim on the upper left, dark craters) spread over the
     right 38% of the strip, each bobbing 4 px;
-  - one ship per agent, with a 10 px label under it: `<agent> · <space>`, and with the hook
-    `· <activity>`; the focused agent's label in foreground color, others dim.
+  - one ship per agent, with a 10 px label under it: `<agent> · <space>`, and with the hook the
+    activity in gold on a second line below; the focused agent's label in foreground color, others dim.
+    Working ships roam y 6-44 so both lines stay inside the strip.
 - **Ships** (pixel scale 3, facing the way they last moved): cruiser 54x27 (cream hull, gold
   stripes, plum bridge), interceptor 48x21 (dart), saucer 48x18 (plum dome, gold lights), shuttle
   36x15. Flames are 2-frame gold/white sprites behind the hull; the saucer has a 2-frame gold glow
@@ -48,23 +53,54 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 
 ## How it behaves
 
-- **Hull**: random when an agent first appears, preferring hulls no other agent flies; kept while
-  that agent exists; drawn again after a mod reload.
-- **working**: patrols: every 2.6 s it picks a random spot in its zone (default 30-62% of the
-  width) and glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s;
+- **Hull**: random when an agent first appears, preferring hulls no other agent flies. Keyed by
+  the Claude `session_id` the hook writes to the agent's file (`session`), else by the terminal;
+  a terminal's draw moves to its session once the file is read, so the ship doesn't change. A
+  new session (also after `/clear`) draws again, avoiding the hull it flew before. Draws are
+  saved with `setShared("pixel-flotilla.hulls", {key: {kind, seen}})`, so they survive mod
+  reloads and Herdr restarts; written after render in a task; dropped after 3 days unseen.
+  The mod reads each Claude agent's file once when it appears, even when idle.
+- **working**: patrols: every 2.6 s it picks a random spot in its zone (default from 30% of the
+  width to the right edge, at most width - 90 px so the hull and label stay inside) and glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s;
   engine flickers (frames swapped by an opacity loop past 0..1, 180-260 ms).
 - **blocked**: holds at about 22% of the width; flame on; a 21 px red `!` badge above blinks
   every 0.8 s.
-- **done**: flies to the dock right of the station; a gold `?` badge above bobs.
-- **idle**: at the dock at 60% opacity, bobbing 1 px slowly. Dock slots: two rows (top 28, 62; the second shifted 48 px right),
-  96 px apart from x 132.
+- **done**: flies to the dock right of the home planet; a gold `?` badge above bobs.
+- **idle**: at the dock at full opacity (not dimmed), bobbing 1 px slowly. Dock slots: two rows (top 28, 62; the second shifted 48 px right),
+  96 px apart from x 162; compacting ships park at x 150.
 - **Click** a ship: `agent.focus {terminal}`. Hover: tooltip `space / tab: title (status)`.
 - **With the Claude Code hook**, while Herdr says a Claude agent is working, its activity file
   (`~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json`, polled every 1 s, ignored when older
-  than 15 min) picks the label and the zone: think and web 18-36%, scan 22-47%, run (any Bash)
-  50-58% next to the rocks, build and test the default zone, compact parks at the station.
-  Mining and testing ships face right. Subagents: up to 4 gold 4 px drones circling the hull.
-  Three failed tools in a row: three red 3 px puffs rise from the hull.
+  than 15 min) picks the label and the zone: think and web from 18%, scan from 22% (both to the right edge), run (any Bash)
+  from 50% into the rock field to the right edge, build and test the default zone, compact parks at the home planet.
+  Mining and testing ships face right.
+- **Effects** (`fx.js`) live in the strip, not on the hull: once emitted they stay where they were
+  born or fly their own line while the ship moves on. On every 2.6 s tick each working ship emits a
+  batch for the leg it starts: the batch is mounted at its start, and 60 ms later its end state is
+  set, so native `transition`s with per-particle delays carry it (a `loop` can't: its phase runs on a
+  shared clock, not from mount). Where the ship is at a moment of its flight comes from its path
+  (smoothstep), so particles appear where it really is. Everything ends 120 ms before the next batch.
+  Dots pop up at their delay (mounted 0x0, grown in 16 ms), keep full brightness for 45% of their life,
+  then fade. Per activity:
+  - every flying ship with a flame: 5 exhaust dots behind the tail, every 380 ms, drifting 8 px back;
+  - think: 3 cream motes rising 16 px from above the bridge, left behind on the way;
+  - scan: two sonar rings (0 to 78 px, cream, 2 px border) opening where they were sent; 60% of legs
+    put four cream corner brackets on a random rock for about 1.8 s;
+  - build: three bursts of 4 gold/white welding sparks under the hull;
+  - run: two laser beams at the nearest rock ahead, each
+    landing with a gold flash and 3 chips. A beam is 10 pixels of 3 px
+    flying the same line 3 ms apart at 0.9 px/ms, so they overlap into a ~27 px streak at any angle
+    (white tip, cream or gold body, fading gold tail); elements can't be rotated;
+  - test: a target drone (14 px cream ring, gold core, pulsing) at a fixed spot per agent right of the
+    middle; one beam at it, landing with a 26 px flash, green or red by the last test result (cream
+    when none in the last 30 s), plus red fragments on a failure;
+  - web: three gold packets from the right that meet the ship where it will be;
+  - compact: drops (cream and light blue) from the planet's limb to the ship parked beside it;
+  - three failed tools in a row: smoke (red and plum, 5 px) left behind, rising 14 px;
+  - subagents: up to 4 gold 4 px escorts flying to the ship's spots with longer transitions
+    (TICK + 350 + 250 per escort), so they trail behind it.
+- **FX demo**: layout props `{"demo": "fx"}` show eight working ships, one per activity (plus
+  escorts, a failed test and a smoking ship), to look at the effects.
 - **Demo**: layout props `{"demo": true}` (and `"lang": "en"` to skip the system language) on the strip block replace the agents with a fixed
   fleet in every state (names api, web, docs, infra, shell), for screenshots; clicks do nothing.
 - **Language**: labels in Polish when `FLOTILLA_LANG`, `LC_ALL`, `LC_MESSAGES` or `LANG` starts
@@ -99,9 +135,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   swap and keeps stars lit most of the time.
 - Keep the agent's ship element's `id` stable (`ship-<address>`), or the `transition` restarts
   from nothing and ships jump.
-- Effects in front of a working ship (lasers, radar sweep, mining beam, test target, signal
-  waves) exist in the code but are switched off (`SHOOT`, `SCENE_FX`): they read as noise in a
-  strip this small.
+- Don't hang effects on the hull: anything that is a child of the ship's element rides along with
+  it and looks glued on. Emit particles into the strip instead (`fx.js`).
+- Effects cost one extra render per tick (the GO step), only while someone works.
 - Only Claude Code has the activity hook; other agents show their status only.
 - Every running animation keeps the window redrawing; the strip is never fully idle while it
   shows.
@@ -111,7 +147,7 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - `herdr-app check ~/.config/herdr-app/mods/pixel-flotilla` passes.
 - Switching to `Pixel-Flotilla` shows the plum scene through the terminals, no `layout.error`.
 - With an agent working, its ship moves to a new spot about every 2.6 s; with an agent waiting
-  for permission, a red `!` blinks over its ship; a finished agent's ship sits by the station
+  for permission, a red `!` blinks over its ship; a finished agent's ship sits by the home planet
   with a gold `?`.
 - Two agents never share a hull while fewer than five agents run.
 - With the hook registered, a Claude ship's label changes to "mining" during a Bash command.
