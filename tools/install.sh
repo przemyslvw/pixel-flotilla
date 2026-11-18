@@ -1,0 +1,34 @@
+#!/usr/bin/env sh
+# Installs Pixel Flotilla into the Herdr app's home (real files: Herdr loads images and
+# reloads mods only from real files inside its home). Run it again after a `git pull`.
+#
+#   tools/install.sh                 layout, theme and mod
+#   tools/install.sh --integrations  also links the Claude Code activity hook to ~/.claude/hooks
+set -eu
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
+
+if [ ! -d "$home" ]; then
+  echo "No Herdr app home at $home (start Herdr once, or set HERDR_APP_HOME)." >&2
+  exit 1
+fi
+
+mkdir -p "$home/layouts" "$home/themes" "$home/mods/pixel-flotilla"
+cp "$repo/layouts/Pixel-Flotilla.json" "$repo/layouts/Pixel-Flotilla.png" "$home/layouts/"
+cp "$repo/themes/Pixel-Flotilla.json" "$home/themes/"
+cp -R "$repo/mods/pixel-flotilla/." "$home/mods/pixel-flotilla/"
+echo "Installed into $home"
+
+if command -v herdr-app >/dev/null 2>&1; then
+  herdr-app check "$home/mods/pixel-flotilla"
+fi
+
+if [ "${1:-}" = "--integrations" ]; then
+  mkdir -p "$HOME/.claude/hooks"
+  ln -sfn "$repo/integrations/claude-code/pixel-flotilla-activity.py" "$HOME/.claude/hooks/pixel-flotilla-activity.py"
+  echo "Linked ~/.claude/hooks/pixel-flotilla-activity.py"
+  echo "Now register it in ~/.claude/settings.json (see README: Activity hook)."
+fi
+
+echo 'Switch to it: herdr-app do layout.switch --name Pixel-Flotilla'

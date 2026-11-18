@@ -1,0 +1,80 @@
+# Pixel Flotilla
+
+A two-tone pixel-art space layout for [Herdr](https://herdr.dev). Herdr's own window stays as it
+is: sidebar, tabs, panes and status bar. Behind it sits a plum-and-cream starfield with a ringed
+planet and a comet, and under the terminals a strip of space where every coding agent is a
+little ship.
+
+![Pixel Flotilla](preview.png)
+
+- **Every agent is a ship.** It gets a random hull when it shows up (cruiser, interceptor,
+  saucer or shuttle), a different one from the others while there are enough, and keeps it.
+  The label under it says which agent it is and in which space.
+- **The ship shows the agent's status.** Working: it patrols the strip with its engine lit.
+  Blocked (waiting for you): it stops and a red `!` blinks over it. Done: it flies back to the
+  station with a gold `?`. Idle: it rests at the dock, dimmed. Click a ship to show its agent.
+- **The sky lives.** Stars blink at random, asteroids drift, the station's light pulses.
+- **Optional Claude Code activity.** With the hook installed, a Claude Code ship also says what
+  it is doing (thinking, scanning, building, mining, testing, listening, refuelling) and flies to
+  the matching part of the strip; subagents circle it as drones, and three failed tools in a row
+  make it smoke.
+- **A warm terminal theme:** dark plum background, parchment text, a gold cursor and accent,
+  sixteen muted ANSI colors.
+- **English or Polish** labels, picked from your system language (`FLOTILLA_LANG=en|pl` forces one).
+
+The palette is inspired by the pixel space shooter *Power of Ten* (laikaproj, 2023). All art here
+is original, drawn by the scripts in `tools/`; nothing is taken from the game, and this project is
+not affiliated with it.
+
+## Install
+
+Ask your agent to add `herdr.dev/layouts/przemyslvw/pixel-flotilla`, or:
+
+```sh
+git clone https://github.com/przemyslvw/pixel-flotilla
+cd pixel-flotilla
+tools/install.sh
+herdr-app do layout.switch --name Pixel-Flotilla
+```
+
+`ctrl-shift-l` switches back to your previous layout; deleting the files removes it. Run
+`tools/install.sh` again after a `git pull`.
+
+### Activity hook (optional, Claude Code)
+
+```sh
+tools/install.sh --integrations
+```
+
+This links `integrations/claude-code/pixel-flotilla-activity.py` to
+`~/.claude/hooks/pixel-flotilla-activity.py`. Then register it in `~/.claude/settings.json` for
+`UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PreCompact`,
+`SubagentStart`, `SubagentStop`, `Stop`, `SessionStart` and `SessionEnd`, each with an entry like:
+
+```json
+{ "hooks": [{ "type": "command", "command": "python3 -I \"$HOME/.claude/hooks/pixel-flotilla-activity.py\" 2>/dev/null || true", "async": true }] }
+```
+
+It runs in the background (`async`), so it never slows Claude down, and does nothing outside
+Herdr. It writes `~/.local/state/pixel-flotilla/<terminal>.json`, which the mod reads once a
+second while a Claude Code agent works.
+
+## What it reads and runs
+
+- The activity files above, if the hook is installed.
+- Once per start, `sh` to read your system language.
+- No network calls.
+
+## Remake the art
+
+```sh
+python3 -I tools/gen_bg.py mods/pixel-flotilla/art/bg.png
+python3 -I tools/gen_sprites.py mods/pixel-flotilla/art
+```
+
+Both need Pillow. Ships, flames, badges, the station and the asteroids are small character grids
+in `tools/gen_sprites.py`, upscaled x3.
+
+## License
+
+MIT, see `LICENSE`.
