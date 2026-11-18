@@ -8,16 +8,20 @@ little ship.
 ![Pixel Flotilla](preview.png)
 
 - **Every agent is a ship.** It gets a random hull when it shows up (cruiser, interceptor,
-  saucer or shuttle), a different one from the others while there are enough, and keeps it.
+  saucer or shuttle), a different one from the others while there are enough, and keeps it:
+  a Claude Code agent with the hook for its whole session (a new session or `/clear` draws a
+  new ship), other agents for as long as their terminal lives, also across Herdr restarts.
   The label under it says which agent it is and in which space.
 - **The ship shows the agent's status.** Working: it patrols the strip with its engine lit.
   Blocked (waiting for you): it stops and a red `!` blinks over it. Done: it flies back to the
-  station with a gold `?`. Idle: it rests at the dock, dimmed. Click a ship to show its agent.
-- **The sky lives.** Stars blink at random, asteroids drift, the station's light pulses.
+  home planet with a gold `?`. Idle: it rests at the dock. Click a ship to show its agent.
+- **The sky lives.** Stars blink at random, asteroids drift, city lights blink on the home planet's night side.
 - **Optional Claude Code activity.** With the hook installed, a Claude Code ship also says what
   it is doing (thinking, scanning, building, mining, testing, listening, refuelling) and flies to
-  the matching part of the strip; subagents circle it as drones, and three failed tools in a row
-  make it smoke.
+  the matching part of the strip, with effects that stay in space instead of riding on the hull:
+  exhaust, sonar pings, welding sparks, laser beams at the asteroids, a target drone that lights green or
+  red with the test result, incoming data packets, fuel drops from the planet. Subagents trail
+  behind as escorts, and three failed tools in a row leave a smoke trail.
 - **A warm terminal theme:** dark plum background, parchment text, a gold cursor and accent,
   sixteen muted ANSI colors.
 - **English or Polish** labels, picked from your system language (`FLOTILLA_LANG=en|pl` forces one).
@@ -72,7 +76,7 @@ python3 -I tools/gen_bg.py mods/pixel-flotilla/art/bg.png
 python3 -I tools/gen_sprites.py mods/pixel-flotilla/art
 ```
 
-Both need Pillow. Ships, flames, badges, the station and the asteroids are small character grids
+Both need Pillow. Ships, flames, badges, the home planet and the asteroids are small character grids
 in `tools/gen_sprites.py`, upscaled x3.
 
 ## License

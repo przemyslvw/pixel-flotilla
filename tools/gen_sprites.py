@@ -147,28 +147,71 @@ def save(img, path, mirror=False):
     return big.size
 
 
+EARTH = {
+    "sea": (0x8C, 0x9B, 0xC4, 255),  # theme ANSI blue
+    "sea_night": (0x4F, 0x55, 0x7A, 255),
+    "land": (0xA9, 0xB5, 0x6E, 255),  # theme ANSI green
+    "land_night": (0x5E, 0x63, 0x42, 255),
+    "air": (0xA8, 0xB6, 0xDC, 255),  # theme bright blue, atmosphere rim
+}
+
+
+def _noise(seed, cell):
+    """Smooth value noise on a coarse grid, bilinear between cells; returns f(x, y) -> 0..1."""
+    rnd = random.Random(seed)
+    table = {}
+
+    def at(i, j):
+        if (i, j) not in table:
+            table[(i, j)] = rnd.random()
+        return table[(i, j)]
+
+    def f(x, y):
+        gx, gy = x / cell, y / cell
+        i, j = math.floor(gx), math.floor(gy)
+        fx, fy = gx - i, gy - j
+        fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+        top = at(i, j) * (1 - fx) + at(i + 1, j) * fx
+        bot = at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx
+        return top * (1 - fy) + bot * fy
+
+    return f
+
+
 def station():
-    w, h = 34, 30
+    """The home planet: a big Earth lit from the upper right, its centre placed just past the
+    strip's left edge so only a slice of it shows."""
+    r = 40
+    w = h = 2 * r + 2
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     px = img.load()
-    cx, cy = 17, 15
+    cx = cy = w / 2
+    lx, ly = 0.5, -0.87
+    big, fine = _noise(1304, 14), _noise(1309, 5)
+    clouds = _noise(112, 7)
+    bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
     for y in range(h):
         for x in range(w):
-            d = math.hypot(x - cx, y - cy)
-            if 9.5 <= d <= 12:
-                px[x, y] = PAL["C"] if (x + y) % 7 else PAL["G"]
-            elif d < 5:
-                px[x, y] = PAL["C"] if d < 3.2 else PAL["P"]
-    for x in range(w):  # spokes and solar arms
-        for y in (14, 15, 16):
-            if px[x, y][3] == 0 and (abs(x - cx) < 12 or y == 15):
-                px[x, y] = PAL["P"] if abs(x - cx) < 12 else PAL["G"]
-    for y in range(3, 27):
-        if px[cx, y][3] == 0:
-            px[cx, y] = PAL["P"]
-    for x in (0, 1, 32, 33):  # panel tips
-        for y in (13, 17):
-            px[x, y] = PAL["G"]
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            d = math.hypot(dx, dy)
+            if d > r:
+                # thin atmosphere on the lit limb
+                if d <= r + 1 and (dx * lx + dy * ly) / d > 0.15:
+                    px[x, y] = EARTH["air"]
+                continue
+            s = (dx * lx + dy * ly) / r  # -1..1, positive = lit
+            day = s > 0.05 or (s > -0.2 and (s + 0.2) * 16 / 0.25 > bayer[y % 4][x % 4] + 0.5)
+            # sphere-ish texture lookup: squash toward the limb so continents wrap around
+            k = 1 / max(0.35, math.sqrt(max(0.0, 1 - (d / r) ** 2)))
+            u, v = cx + dx * k * 0.8, cy + dy * k * 0.8
+            land = big(u, v) * 0.75 + fine(u, v) * 0.25 > 0.6
+            lat = abs(dy) / r
+            if lat > 0.86 or clouds(u * 0.6, v * 1.8) > 0.78:
+                px[x, y] = PAL["C"] if day else EARTH["sea_night"]
+            elif land:
+                px[x, y] = EARTH["land"] if day else EARTH["land_night"]
+            else:
+                px[x, y] = EARTH["sea"] if day else EARTH["sea_night"]
     return img
 
 

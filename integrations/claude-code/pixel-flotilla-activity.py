@@ -9,6 +9,7 @@ Writes ~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json, read by
   since  when act started (ms)       t     last event (ms)
   hits   successful edits and commands this prompt      err   consecutive tool failures
   subs   running subagents           test  last test run {ok, t}
+  session  Claude's session_id (new on every start and /clear); the mod keys the ship's hull by it
 
 Outside Herdr (no HC_TERMINAL_ID) it does nothing. Subagents' own tool calls are ignored.
 """
@@ -74,6 +75,8 @@ with open(os.path.join(DIR, ".lock"), "w") as lock:
     except Exception:
         s = {}
     s.setdefault("subs", 0)
+    if ev.get("session_id") and not from_sub:
+        s["session"] = str(ev["session_id"])
 
     def act(a):
         if s.get("act") != a:
