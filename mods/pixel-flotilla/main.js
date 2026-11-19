@@ -382,7 +382,10 @@ export default class Flotilla extends View {
       }
       return [162 + dock.indexOf(a.address) * 120, 26];
     }
-    if (a.status === "blocked") return [Math.round(w * 0.22 + (hash(a.address) % 60)), 14 + (i % 3) * 26];
+    if (a.status === "blocked") { // two label lines under it: keep them inside the strip
+      const low = this.size.height - this.hull(a.address).h - 33;
+      return [Math.round(w * 0.22 + (hash(a.address) % 60)), Math.max(24, Math.min(14 + (i % 3) * 26, low))];
+    }
     const slot = dock.indexOf(a.address);
     const h = this.hull(a.address).h;
     return [DOCK_X + slot * DOCK_PITCH, DOCK_ROWS[slot % 2] - Math.round(h / 2)];

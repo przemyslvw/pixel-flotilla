@@ -76,7 +76,8 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   the width to the right edge, at most width - 90 px), rejecting bounds that overlap another ship,
   badge or label, then glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s;
   engine flickers (frames swapped by an opacity loop past 0..1, 180-260 ms).
-- **blocked**: holds at about 22% of the width, with the original three-row placement; flame on;
+- **blocked**: holds at about 22% of the width in one of three rows, never so low that its two
+  label lines leave the strip; flame on;
   a 21 px red `!` badge above blinks every 0.8 s and a red "needs you" / "czeka na Ciebie" line appears under the name.
 - **done**: flies to the dock right of the home planet; a gold check badge beside it bobs.
 - **idle**: at the dock at full opacity (not dimmed), bobbing 1 px slowly. The dock is a zigzag
