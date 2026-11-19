@@ -81,9 +81,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   a 21 px red `!` badge above blinks every 0.8 s and a red "needs you" / "czeka na Ciebie" line appears under the name.
 - **done**: flies to the dock right of the home planet; a gold check badge beside it bobs.
 - **idle**: at the dock at full opacity (not dimmed), bobbing 1 px slowly. The dock is a zigzag
-  hugging the home planet: slot n at x 144 + 46·n, even slots in the upper row (hull centered on
+  hugging the home planet: slot n at x 144 + 34·n, even slots in the upper row (hull centered on
   y 22), odd slots in the lower row (hull centered on y 68). Labels are always under the hull; the
-  upper row's labels end above the lower row's hulls. Docked labels are 86 px wide (twice the pitch
+  upper row's labels end above the lower row's hulls. Docked labels are 62 px wide (twice the pitch
   minus 6) and truncate. A docked ship's gold check sits beside the hull on the right (bobbing 2 px),
   not above it. Compacting ships take the next dock slots after idle and done ones. Compact keeps
   one row at top 26.
@@ -92,9 +92,10 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   (`~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json`, polled every 1 s, ignored when older
   than 15 min) picks the label and the zone: think and web from 18%, scan from 22% (both to the right edge), run (any Bash)
   from 50% into the rock field to the right edge, build and test the default zone, compact parks at the home planet.
-  Mining and testing ships face right.
+  Mining and testing ships alternate legs: one flying to a new spot (no shots, facing the way
+  they fly), then one holding still, facing right, while they fire.
 - **Tilt**: a working ship leans toward where it flies (the angle of its current leg), or, when
-  mining or testing, toward its rock or drone; docked, blocked and compacting ships stay level.
+  holding still to mine or test, toward its rock or drone; docked, blocked and compacting ships stay level.
   The lean is rounded to 10 degrees and capped at 30. Frames are pre-rendered by `gen_sprites.py`
   with RotSprite (Scale2x three times, rotate, sample back), for every hull and tint, as
   `art/ships/<tint>/ship-<kind>-u10|u20|u30|d10|d20|d30[-l].png` on a canvas padded 6 grid pixels

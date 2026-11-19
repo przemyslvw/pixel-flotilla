@@ -24,7 +24,7 @@ const COMPACT_H = 78;
 // The dock: a zigzag of two rows hugging the home planet, labels under the hulls. The upper row's
 // labels end above the lower row's hulls, and docked badges sit beside the hull, not above it.
 const DOCK_X = 144; // the first slot, just off the planet's edge
-const DOCK_PITCH = 46; // between neighbours; same-row ships are twice this apart
+const DOCK_PITCH = 34; // between neighbours; same-row ships are twice this apart
 const DOCK_ROWS = [22, 68]; // hull center lines of the upper and lower row
 const TICK = 2600; // how often working ships pick a new spot (ms); also their flight time
 const EDGE = 90; // keeps the widest hull and its label inside the strip's right edge
@@ -37,6 +37,7 @@ const TILT_MAX = 30;
 const TILT_PAD = 18;
 const TURN = 90;
 const tiltName = (d) => (d > 0 ? `u${d}` : `d${-d}`);
+const shooter = (act) => act?.act === "run" || act?.act === "test";
 const FRESH = 15 * 60 * 1000; // older activity is ignored
 const HULL_KEY = "pixel-flotilla.hulls"; // shared: { "s:<session>" | "t:<terminal>": { kind, seen } }
 const HULL_KEEP = 3 * 24 * 3600 * 1000; // forget a draw nobody has shown for this long
@@ -149,6 +150,7 @@ export default class Flotilla extends View {
     this.tilt = new Map(); // address -> lean on screen (degrees, nose up > 0)
     this.tiltTo = new Map(); // address -> lean it turns toward
     this.turning = null; // the step timer, while some ship turns
+    this.firing = new Map(); // address -> true on a shooting ship's hold-and-fire leg
     this.fxGo = false; // false: drawn at their start; true: on their way
     this.fxN = 0;
   }
@@ -235,7 +237,7 @@ export default class Flotilla extends View {
   // Two renders: particles mounted at their start, then GO ms later sent on their way.
   tick(cx) {
     const before = new Map(this.spots);
-    this.retarget();
+    this.retarget(null, true);
     const ships = [];
     for (const a of this.list()) {
       if (a.status !== "working") continue;
@@ -246,7 +248,7 @@ export default class Flotilla extends View {
       const from = before.get(a.address) ?? to;
       const test = act?.test && Date.now() - act.test.t < 30_000 ? act.test.ok : null;
       ships.push({ key: a.address, act: act?.act, hull, from, to, err: act?.err ?? 0, test,
-        left: to.left && act?.act !== "run" && act?.act !== "test", tilt: this.aim(a, to) });
+        left: this.facesLeft(act, to), tilt: this.aim(a, to), shoot: shooter(act) && !!this.firing.get(a.address) });
     }
     const w = this.size.width;
     const world = {
@@ -307,11 +309,20 @@ export default class Flotilla extends View {
     return true;
   }
 
-  retarget(only = null) {
+  // tick: a new leg for everyone. Shooting ships (mining, testing) alternate: a leg to a new spot
+  // with no shots, then a leg holding still while they fire.
+  retarget(only = null, tick = false) {
     for (const a of this.list()) {
       if (a.status !== "working" || (only && a.address !== only.address)) continue;
-      const z = this.zone(this.act(a));
+      const act = this.act(a);
+      const z = this.zone(act);
       if (!z) continue;
+      const spot = this.spots.get(a.address);
+      if (tick && shooter(act) && spot) {
+        const fire = !this.firing.get(a.address);
+        this.firing.set(a.address, fire);
+        if (fire) { this.place(a.address, spot.x, spot.y); continue; }
+      }
       const maxY = Math.max(4, this.size.height - 64);
       let last = null;
       for (let attempt = 0; attempt < 36; attempt++) {
@@ -340,7 +351,7 @@ export default class Flotilla extends View {
     if (a.status !== "working" || !spot || !this.zone(act)) return 0;
     const s = this.hull(a.address);
     let dx = spot.dx, dy = spot.dy;
-    if (act?.act === "run" || act?.act === "test") {
+    if (shooter(act) && this.firing.get(a.address)) {
       const nose = { x: spot.x + s.w, y: spot.y + s.h / 2 }; // these face right
       let t = null;
       if (act.act === "test") t = this.drone(a.address);
@@ -354,6 +365,11 @@ export default class Flotilla extends View {
     } else if (Math.hypot(dx, dy) < 8) return 0;
     const deg = (Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI;
     return Math.max(-TILT_MAX, Math.min(TILT_MAX, TILT_STEP * Math.round(deg / TILT_STEP)));
+  }
+
+  // Ships face the way they fly; holding still to shoot, they face right, toward the rocks and drones.
+  facesLeft(act, spot) {
+    return spot.left && !(shooter(act) && spot.dx === 0 && spot.dy === 0);
   }
 
   // One frame of turning: every ship one step closer to its lean, until all are there.
@@ -453,7 +469,7 @@ export default class Flotilla extends View {
     }
     const spot = this.spots.get(a.address);
     const { x, y } = spot;
-    const left = spot.left && act?.act !== "run" && act?.act !== "test"; // mining and testing face the rocks
+    const left = this.facesLeft(act, spot);
     const lean = this.aim(a, spot);
     this.tiltTo.set(a.address, lean);
     if (!this.tilt.has(a.address)) this.tilt.set(a.address, lean);

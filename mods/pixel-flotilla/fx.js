@@ -39,7 +39,7 @@ const centre = (ship, p) => ({ x: p.x + ship.hull.w / 2, y: p.y + ship.hull.h / 
 
 /**
  * The particles for one tick.
- * ships: [{ key, act, hull, from, to, left, err, test, tilt }]  (from/to: the hull's top-left)
+ * ships: [{ key, act, hull, from, to, left, err, test, tilt, shoot }]  (from/to: the hull's top-left)
  * world: { w, tick, rocks: [{x, y, r}], drone(key) -> {x, y}, planet: x of its right limb }
  */
 export function emit(ships, world, seed) {
@@ -122,6 +122,7 @@ export function emit(ships, world, seed) {
         }
         break;
       case "run": { // mining: shots at the nearest rock ahead; chips fly off where they hit
+        if (!ship.shoot) break; // shots only while it holds still
         const n0 = nose(ship, at(ship, 0, world.tick));
         const ahead = world.rocks.filter((r) => r.x > n0.x - 10);
         const pool = ahead.length ? ahead : world.rocks;
@@ -139,6 +140,7 @@ export function emit(ships, world, seed) {
         break;
       }
       case "test": { // one shot at the target drone; it lights green or red with the last result
+        if (!ship.shoot) break; // shots only while it holds still
         const drone = world.drone(ship.key);
         const from = nose(ship, at(ship, 200, world.tick));
         const land = bolt(from, drone, 200);
