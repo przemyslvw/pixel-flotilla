@@ -27,6 +27,7 @@ const DOCK_X = 144; // the first slot, just off the planet's edge
 const DOCK_PITCH = 34; // between neighbours; same-row ships are twice this apart
 const DOCK_ROWS = [22, 68]; // hull center lines of the upper and lower row
 const TICK = 2600; // how often working ships pick a new spot (ms); also their flight time
+const LAUNCH = 1500; // the first leg out of the dock (or from blocked, refuelling): shorter than a patrol leg
 const EDGE = 90; // keeps the widest hull and its label inside the strip's right edge
 const POLL = 1000; // activity files, only while a Claude agent works
 // Tilt: working ships lean toward where they fly, or where they shoot when mining and testing.
@@ -135,6 +136,8 @@ export default class Flotilla extends View {
     }
     this.size = { width: 1200, height: this.compact ? COMPACT_H : H };
     this.spots = new Map(); // address -> { x, y, left }
+    this.roaming = new Set(); // addresses that patrolled last render: a new one leaves its rest spot at once
+    this.launched = new Map(); // address -> when it left its rest spot; its first leg flies LAUNCH ms
     this.hulls = new Map(); // address -> hull on screen, from the saved draw for its key
     this.sessions = new Map(); // address -> Claude session_id, from the hook's file
     this.tried = new Set(); // addresses whose hook file was read at least once
@@ -459,7 +462,12 @@ export default class Flotilla extends View {
     const s = this.hull(a.address);
     const act = this.act(a);
     const roams = a.status === "working" && this.zone(act);
-    if (roams && !this.spots.has(a.address)) this.retarget(a);
+    // Just started patrolling (from the dock, blocked or refuelling): fly off now, not on the next tick.
+    if (roams && (!this.spots.has(a.address) || !this.roaming.has(a.address))) {
+      if (this.spots.has(a.address)) this.launched.set(a.address, Date.now());
+      this.retarget(a);
+    }
+    if (roams) this.roaming.add(a.address); else this.roaming.delete(a.address);
     if (!roams || !this.spots.has(a.address)) {
       const [x, y] = roams
         ? [Math.round(this.size.width * (0.32 + (hash(a.address) % 30) / 100)), 8 + (i * 23) % Math.max(1, this.size.height - 70)]
@@ -475,6 +483,9 @@ export default class Flotilla extends View {
     if (!this.tilt.has(a.address)) this.tilt.set(a.address, lean);
     const tilt = this.tilt.get(a.address);
     const working = a.status === "working";
+    const launch = Date.now() - (this.launched.get(a.address) ?? 0) < LAUNCH;
+    if (!launch) this.launched.delete(a.address);
+    const fly = launch ? { duration: LAUNCH, easing: "ease-in-out" } : { duration: TICK, easing: "ease-in-out" };
     const sfx = left ? "-l" : "";
     const dir = left ? -1 : 1;
     const front = left ? 0 : s.w; // the nose
@@ -530,8 +541,8 @@ export default class Flotilla extends View {
     if (detail) label.child(div().truncate().text_color(a.status === "blocked" ? C.red : C.gold).child(detail));
 
     return div().id(`ship-${a.address}`).absolute().left(x).top(y).w(s.w).h(s.h)
-      .transition("left", { duration: TICK, easing: "ease-in-out" })
-      .transition("top", { duration: TICK, easing: "ease-in-out" })
+      .transition("left", fly)
+      .transition("top", fly)
       .tooltip(`${a.space_name} / ${a.tab_name}: ${a.title || a.app || ""} (${a.status}${what ? `, ${what}` : ""})`)
       .on_click(() => { if (!this.demo) run("agent.focus", { terminal: a.address }); })
       .child(body).child(label);
@@ -543,7 +554,8 @@ export default class Flotilla extends View {
     this.saved = { ...(this.demo ? {} : shared(HULL_KEY) ?? {}), ...this.mine };
     for (const k of this.dropped) delete this.saved[k];
     this.savedDirty = false;
-    for (const map of [this.spots, this.hulls, this.sessions]) {
+    for (const k of [...this.roaming]) if (!list.some((a) => a.address === k)) this.roaming.delete(k);
+    for (const map of [this.spots, this.launched, this.hulls, this.sessions]) {
       for (const k of [...map.keys()]) if (!list.some((a) => a.address === k)) map.delete(k);
     }
     for (const k of [...this.tried]) if (!list.some((a) => a.address === k)) this.tried.delete(k);

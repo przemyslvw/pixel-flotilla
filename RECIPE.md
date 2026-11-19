@@ -74,7 +74,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   The mod reads each Claude agent's file once when it appears, even when idle.
 - **working**: patrols: every 2.6 s it tries up to 36 random spots in its zone (default from 30% of
   the width to the right edge, at most width - 90 px), rejecting bounds that overlap another ship,
-  badge or label, then glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s;
+  badge or label, then glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s.
+  A ship that just started working (from the dock, blocked or refuelling) picks its first spot in the
+  same render, without waiting for the tick, and flies that first leg in 1.5 s ease-in-out;
   engine flickers (frames swapped by an opacity loop past 0..1, 180-260 ms).
 - **blocked**: holds at about 22% of the width in one of three rows, never so low that its two
   label lines leave the strip; flame on;
