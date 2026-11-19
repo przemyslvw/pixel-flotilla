@@ -30,9 +30,10 @@ Repo to opublikowany layout **Pixel Flotilla** (github.com/przemyslvw/pixel-flot
 topic `herdr-layout`), w formacie galerii:
 
 ```
-layouts/Pixel-Flotilla.json + .png   layout i miniatura w ustawieniach
+layouts/Pixel-Flotilla*.json + .png  layouty (zwykły i Compact) oraz miniatury w ustawieniach
 themes/Pixel-Flotilla.json           motyw terminala
 mods/pixel-flotilla/                 mod pasa ze statkami; art/ = sprite'y i tło okna (bg.png)
+mods/pixel-flotilla-spaces/          klon spaces z avatarami w kolorach motywu
 integrations/claude-code/            hook aktywności Claude (async); dowiązany z ~/.claude/hooks/,
                                      zapisuje ~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json
 tools/                               gen_bg.py, gen_sprites.py (Pillow), install.sh

@@ -28,13 +28,18 @@ function at(ship, ms, tick) {
   const f = ease(Math.max(0, Math.min(1, ms / tick)));
   return { x: ship.from.x + (ship.to.x - ship.from.x) * f, y: ship.from.y + (ship.to.y - ship.from.y) * f };
 }
-const nose = (ship, p) => ({ x: ship.left ? p.x : p.x + ship.hull.w, y: p.y + ship.hull.h / 2 });
-const tail = (ship, p) => ({ x: ship.left ? p.x + ship.hull.w : p.x, y: p.y + ship.hull.h / 2 });
+// Nose and tail follow the lean (ship.tilt, degrees, nose up > 0): the frames turn about the hull's centre.
+const end = (ship, p, k) => {
+  const r = ((ship.tilt ?? 0) * Math.PI) / 180, half = ship.hull.w / 2;
+  return { x: p.x + half + k * (ship.left ? -1 : 1) * Math.cos(r) * half, y: p.y + ship.hull.h / 2 - k * Math.sin(r) * half };
+};
+const nose = (ship, p) => end(ship, p, 1);
+const tail = (ship, p) => end(ship, p, -1);
 const centre = (ship, p) => ({ x: p.x + ship.hull.w / 2, y: p.y + ship.hull.h / 2 });
 
 /**
  * The particles for one tick.
- * ships: [{ key, act, hull, from, to, left, err, test }]  (from/to: the hull's top-left)
+ * ships: [{ key, act, hull, from, to, left, err, test, tilt, shoot }]  (from/to: the hull's top-left)
  * world: { w, tick, rocks: [{x, y, r}], drone(key) -> {x, y}, planet: x of its right limb }
  */
 export function emit(ships, world, seed) {
@@ -117,6 +122,7 @@ export function emit(ships, world, seed) {
         }
         break;
       case "run": { // mining: shots at the nearest rock ahead; chips fly off where they hit
+        if (!ship.shoot) break; // shots only while it holds still
         const n0 = nose(ship, at(ship, 0, world.tick));
         const ahead = world.rocks.filter((r) => r.x > n0.x - 10);
         const pool = ahead.length ? ahead : world.rocks;
@@ -134,6 +140,7 @@ export function emit(ships, world, seed) {
         break;
       }
       case "test": { // one shot at the target drone; it lights green or red with the last result
+        if (!ship.shoot) break; // shots only while it holds still
         const drone = world.drone(ship.key);
         const from = nose(ship, at(ship, 200, world.tick));
         const land = bolt(from, drone, 200);

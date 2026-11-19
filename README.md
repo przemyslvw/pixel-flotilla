@@ -7,14 +7,17 @@ little ship.
 
 ![Pixel Flotilla](preview.png)
 
-- **Every agent is a ship.** It gets a random hull when it shows up (cruiser, interceptor,
-  saucer or shuttle), a different one from the others while there are enough, and keeps it:
+- **Every agent is a ship.** It gets a random hull when it shows up (one of eight, all
+  seen from above: cruiser, interceptor, shuttle, frigate, hauler, manta, scout, lancer), a different one from the others while there are enough, and keeps it:
   a Claude Code agent with the hook for its whole session (a new session or `/clear` draws a
   new ship), other agents for as long as their terminal lives, also across Herdr restarts.
+  The hull's color tells the agent, after its logo: Claude orange, Codex green, Kimi white
+  with black and blue, agy in the Antigravity
+  gradient (green, yellow and red on top, blue below), anything else cream.
   The label under it says which agent it is and in which space.
 - **The ship shows the agent's status.** Working: it patrols the strip with its engine lit.
   Blocked (waiting for you): it stops and a red `!` blinks over it. Done: it flies back to the
-  home planet with a gold `?`. Idle: it rests at the dock. Click a ship to show its agent.
+  home planet with a gold check. Idle: it rests at the dock. Click a ship to show its agent.
 - **The sky lives.** Stars blink at random, asteroids drift, city lights blink on the home planet's night side.
 - **Optional Claude Code activity.** With the hook installed, a Claude Code ship also says what
   it is doing (thinking, scanning, building, mining, testing, listening, refuelling) and flies to
@@ -23,7 +26,8 @@ little ship.
   red with the test result, incoming data packets, fuel drops from the planet. Subagents trail
   behind as escorts, and three failed tools in a row leave a smoke trail.
 - **A warm terminal theme:** dark plum background, parchment text, a gold cursor and accent,
-  sixteen muted ANSI colors.
+  sixteen muted ANSI colors. Space avatars use the same muted palette instead of the stock
+  saturated colors.
 - **English or Polish** labels, picked from your system language (`FLOTILLA_LANG=en|pl` forces one).
 
 The palette is inspired by the pixel space shooter *Power of Ten* (laikaproj, 2023). All art here
@@ -43,6 +47,15 @@ herdr-app do layout.switch --name Pixel-Flotilla
 
 `ctrl-shift-l` switches back to your previous layout; deleting the files removes it. Run
 `tools/install.sh` again after a `git pull`.
+
+For smaller windows, `Pixel-Flotilla-Compact` uses a 78 px strip:
+
+```sh
+herdr-app do layout.switch --name Pixel-Flotilla-Compact
+```
+
+To stop decorative motion (twinkling, bobbing and blinking), add `"calm": true` to the
+flotilla block's `props` in either layout. Working ships still move to show their status.
 
 ### Activity hook (optional, Claude Code)
 
@@ -67,7 +80,9 @@ second while a Claude Code agent works.
 
 - The activity files above, if the hook is installed.
 - Once per start, `sh` to read your system language.
-- No network calls.
+- The themed Spaces clone retains the stock behavior: read-only Git queries in space folders,
+  folder watches, and `hc` machine discovery/management through Herdr.
+- No direct network calls; remote machines use Herdr's existing connections.
 
 ## Remake the art
 

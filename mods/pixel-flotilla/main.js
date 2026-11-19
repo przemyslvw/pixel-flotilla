@@ -1,25 +1,43 @@
 // pixel-flotilla: a strip of space under the terminals where every agent is a pixel ship.
-// Each agent gets a random hull when it first shows up (cruiser, interceptor, saucer, shuttle),
+// Each agent gets a random hull when it first shows up (cruiser, interceptor, shuttle,
+// frigate, hauler, manta, scout, lancer; all seen from above),
+// painted in its agent's color (Claude orange, Codex green, Kimi white with blue, agy in the Antigravity gradient, others cream),
 // different from the others' while there are enough. A Claude agent with the hook keeps it for its
 // whole session (a new session, also after /clear, draws again); others keep it per terminal.
 // The draw is saved with setShared, so it survives mod reloads and Herdr restarts.
-// working: patrols; blocked: holds with a red "!"; done: at the home planet with a gold "?";
+// working: patrols; blocked: holds with a red "!"; done: at the home planet with a gold check;
 // idle: docked. Click a ship to show its agent.
 // Claude Code agents with the pixel-flotilla hook (integrations/claude-code in the repo) act out
 // what they do: think, scan (read), build (edit), run (bash), test, web, compact; plus subagent escorts.
 // The effects live in the strip, not on the hull: see fx.js.
 // Labels are English, or Polish when the system language is Polish (FLOTILLA_LANG=en|pl forces one).
 // Layout props {"demo": true} show a made-up fleet in every state, for screenshots.
+// {"compact": true} fits a 78 px strip; {"calm": true} stops decorative motion.
 
 import { View, div, image } from "gpui-kit";
 import { emit, particle, GO } from "./fx.js";
 import { agents, run, theme, checking, readTextFile, home, exec, props, shared, setShared } from "herdr";
 
 const ART = "mods/pixel-flotilla/art";
-const H = 108; // the strip's height, matches the layout block and band.png
+const H = 108; // the default strip's height, matches the layout block and band.png
+const COMPACT_H = 78;
+// The dock: a zigzag of two rows hugging the home planet, labels under the hulls. The upper row's
+// labels end above the lower row's hulls, and docked badges sit beside the hull, not above it.
+const DOCK_X = 144; // the first slot, just off the planet's edge
+const DOCK_PITCH = 34; // between neighbours; same-row ships are twice this apart
+const DOCK_ROWS = [22, 68]; // hull center lines of the upper and lower row
 const TICK = 2600; // how often working ships pick a new spot (ms); also their flight time
 const EDGE = 90; // keeps the widest hull and its label inside the strip's right edge
 const POLL = 1000; // activity files, only while a Claude agent works
+// Tilt: working ships lean toward where they fly, or where they shoot when mining and testing.
+// Frames come from tools/gen_sprites.py (TILTS, TILT_PAD): every 10 degrees up to 30, on a canvas
+// padded 18 px around the hull. A change of lean steps through the frames between, one per TURN ms.
+const TILT_STEP = 10;
+const TILT_MAX = 30;
+const TILT_PAD = 18;
+const TURN = 90;
+const tiltName = (d) => (d > 0 ? `u${d}` : `d${-d}`);
+const shooter = (act) => act?.act === "run" || act?.act === "test";
 const FRESH = 15 * 60 * 1000; // older activity is ignored
 const HULL_KEY = "pixel-flotilla.hulls"; // shared: { "s:<session>" | "t:<terminal>": { kind, seen } }
 const HULL_KEEP = 3 * 24 * 3600 * 1000; // forget a draw nobody has shown for this long
@@ -27,13 +45,26 @@ const HULL_KEEP = 3 * 24 * 3600 * 1000; // forget a draw nobody has shown for th
 const HULLS = [
   { kind: "claude", w: 54, h: 27, flame: { w: 9, h: 9 } }, // cruiser
   { kind: "kimi", w: 48, h: 21, flame: { w: 9, h: 9 } }, // interceptor
-  { kind: "agy", w: 48, h: 18, glow: { w: 42, h: 6 } }, // saucer
   { kind: "other", w: 36, h: 15, flame: { w: 6, h: 9 } }, // shuttle
+  // flame.art: whose flame sprite it borrows (art/flame-<art>-<n>.png), default its own kind
+  { kind: "frigate", w: 57, h: 27, flame: { w: 9, h: 9, art: "claude" } }, // twin booms
+  { kind: "hauler", w: 57, h: 21, flame: { w: 9, h: 9, art: "claude" } }, // cargo pods
+  { kind: "manta", w: 51, h: 27, flame: { w: 9, h: 9, art: "kimi" } }, // crescent wing
+  { kind: "scout", w: 36, h: 15, flame: { w: 6, h: 9, art: "other" } }, // round pod
+  { kind: "lancer", w: 60, h: 21, flame: { w: 9, h: 9, art: "kimi" } }, // spear nose
 ];
+// Hull color per agent app: art/ships/<tint>/ (tools/gen_sprites.py TINTS). Escorts get the same color.
+const TINT = { "claude-code": "claude", codex: "codex", "kimi-code": "kimi", antigravity: "agy" };
+const TINT_COLOR = { claude: "#d97757", codex: "#74aa9c", kimi: "#027aff", agy: "#3186ff", other: "#dcb860" };
+const tintOf = (app) => TINT[app] ?? "other";
 const LABEL = { "claude-code": "Claude", "kimi-code": "Kimi", antigravity: "agy" };
 const ACT_LABEL = {
   en: { think: "thinking", scan: "scanning", build: "building", run: "mining", test: "testing", web: "listening", compact: "refuelling" },
   pl: { think: "myśli", scan: "skanuje", build: "buduje", run: "wydobywa", test: "testuje", web: "nasłuch", compact: "tankuje" },
+};
+const STATUS_LABEL = {
+  en: { blocked: "needs you" },
+  pl: { blocked: "czeka na Ciebie" },
 };
 
 // The demo fleet (props {"demo": true}): one ship per state, with neutral names.
@@ -63,11 +94,11 @@ const TWINKLE = 46; // stars that blink over the static band
 
 // Stars at random spots, each with its own size, color and rhythm, so they never blink together.
 // Opacity swings past 0..1 and is clamped: a star stays lit most of the time and goes out briefly.
-function makeStars(n) {
+function makeStars(n, height) {
   const r = Math.random;
   return Array.from({ length: n }, () => ({
     fx: r(), // share of the strip's width
-    y: 3 * Math.floor(r() * (H / 3 - 1)), // on the 3 px pixel grid
+    y: 3 * Math.floor(r() * (height / 3 - 1)), // on the 3 px pixel grid
     size: r() < 0.8 ? 3 : 6,
     sparkle: r() < 0.15, // a little cross instead of a dot
     color: r() < 0.65 ? "#eee1b4" : "#dcb860",
@@ -90,6 +121,8 @@ export default class Flotilla extends View {
     const p = props() ?? {};
     this.demo = !!p.demo;
     this.demoFx = p.demo === "fx"; // props {"demo": true}: a made-up fleet in every state, for screenshots
+    this.compact = !!p.compact;
+    this.calm = !!p.calm;
     this.lang = p.lang === "pl" ? "pl" : "en"; // props {"lang": "en"|"pl"} skips the system language
     if (!checking() && !p.lang) {
       cx.spawn(async (cx) => {
@@ -100,20 +133,24 @@ export default class Flotilla extends View {
         } catch {}
       });
     }
-    this.size = { width: 1200, height: H };
+    this.size = { width: 1200, height: this.compact ? COMPACT_H : H };
     this.spots = new Map(); // address -> { x, y, left }
     this.hulls = new Map(); // address -> hull on screen, from the saved draw for its key
     this.sessions = new Map(); // address -> Claude session_id, from the hook's file
     this.tried = new Set(); // addresses whose hook file was read at least once
     this.mine = {}; // draws this copy made, laid over shared() until the write lands (and in demo)
     this.dropped = new Set(); // terminal keys moved to a session
-    this.stars = makeStars(TWINKLE);
+    this.stars = makeStars(this.calm ? 12 : TWINKLE, this.size.height);
     this.acts = new Map(); // address -> activity from the hook
     this.rnd = 1;
     this.timer = null;
     this.poller = null;
     this.reading = false;
     this.fx = []; // this tick's particles (fx.js)
+    this.tilt = new Map(); // address -> lean on screen (degrees, nose up > 0)
+    this.tiltTo = new Map(); // address -> lean it turns toward
+    this.turning = null; // the step timer, while some ship turns
+    this.firing = new Map(); // address -> true on a shooting ship's hold-and-fire leg
     this.fxGo = false; // false: drawn at their start; true: on their way
     this.fxN = 0;
   }
@@ -164,6 +201,16 @@ export default class Flotilla extends View {
     return this.rnd / 0x7fffffff;
   }
 
+  rock(i) {
+    const [n, size, , y] = ROCKS[i];
+    return {
+      n,
+      size: Math.round(size * (this.compact ? 0.75 : 1)),
+      x: rockX(i, this.size.width),
+      y: Math.round(y * (this.compact ? 0.6 : 1)),
+    };
+  }
+
   // The activity a working agent acts out, or null for the plain patrol.
   act(a) {
     if (a.status !== "working") return null;
@@ -190,7 +237,7 @@ export default class Flotilla extends View {
   // Two renders: particles mounted at their start, then GO ms later sent on their way.
   tick(cx) {
     const before = new Map(this.spots);
-    this.retarget();
+    this.retarget(null, true);
     const ships = [];
     for (const a of this.list()) {
       if (a.status !== "working") continue;
@@ -201,12 +248,15 @@ export default class Flotilla extends View {
       const from = before.get(a.address) ?? to;
       const test = act?.test && Date.now() - act.test.t < 30_000 ? act.test.ok : null;
       ships.push({ key: a.address, act: act?.act, hull, from, to, err: act?.err ?? 0, test,
-        left: to.left && act?.act !== "run" && act?.act !== "test" });
+        left: this.facesLeft(act, to), tilt: this.aim(a, to), shoot: shooter(act) && !!this.firing.get(a.address) });
     }
     const w = this.size.width;
     const world = {
       w, tick: TICK,
-      rocks: ROCKS.map(([, size, , y], i) => ({ x: rockX(i, w), y: y + size / 2, r: size / 2 })),
+      rocks: ROCKS.map((_, i) => {
+        const r = this.rock(i);
+        return { x: r.x, y: r.y + r.size / 2, r: r.size / 2 };
+      }),
       drone: (key) => this.drone(key),
       planet: 124,
     };
@@ -219,33 +269,142 @@ export default class Flotilla extends View {
   // Where a testing ship's target drone hangs: a fixed spot per agent, right of the middle.
   drone(address) {
     const w = this.size.width;
-    return { x: Math.round(w * 0.58 + (hash(address) % 9) * w * 0.012), y: 18 + (hash(address) >> 4) % 50 };
+    const range = Math.max(20, this.size.height - 58);
+    return { x: Math.round(w * 0.58 + (hash(address) % 9) * w * 0.012), y: 14 + (hash(address) >> 4) % range };
   }
 
-  retarget() {
+  // 0 for the upper dock row, 1 for the lower, -1 when not docked (or in the compact strip).
+  dockRow(a, dock) {
+    if (this.compact) return -1;
+    const slot = (dock ?? this.dock()).indexOf(a.address);
+    return slot < 0 ? -1 : slot % 2;
+  }
+
+  // Who parks at the dock: idle and done ships, then the ones refuelling (compacting).
+  dock(list = this.list()) {
+    const parked = (a) => a.status === "idle" || a.status === "done";
+    return [...list.filter(parked), ...list.filter((a) => a.status === "working" && !this.zone(this.act(a)))]
+      .map((a) => a.address);
+  }
+
+  bounds(a, x, y) {
+    const s = this.hulls.get(a.address) ?? HULLS[0];
+    const row = this.dockRow(a);
+    if (row >= 0) return { l: x - 16, t: y - 2, r: x + s.w + 25, b: y + s.h + 17 };
+    const lines = a.status === "blocked" || this.act(a) ? 2 : 1;
+    const badge = a.status === "blocked" || a.status === "done";
+    return { l: x - 30, t: y - (badge ? 24 : 0), r: x + s.w + 30, b: y + s.h + 5 + lines * 14 };
+  }
+
+  free(a, x, y) {
+    const b = this.bounds(a, x, y);
+    if (b.l < 0 || b.t < 0 || b.r > this.size.width || b.b > this.size.height) return false;
+    for (const other of this.list()) {
+      if (other.address === a.address) continue;
+      const spot = this.spots.get(other.address);
+      if (!spot) continue;
+      const o = this.bounds(other, spot.x, spot.y);
+      if (b.l < o.r + 5 && b.r + 5 > o.l && b.t < o.b + 5 && b.b + 5 > o.t) return false;
+    }
+    return true;
+  }
+
+  // tick: a new leg for everyone. Shooting ships (mining, testing) alternate: a leg to a new spot
+  // with no shots, then a leg holding still while they fire.
+  retarget(only = null, tick = false) {
     for (const a of this.list()) {
-      if (a.status !== "working") continue;
-      const z = this.zone(this.act(a));
+      if (a.status !== "working" || (only && a.address !== only.address)) continue;
+      const act = this.act(a);
+      const z = this.zone(act);
       if (!z) continue;
-      const x = Math.min(Math.round(this.size.width * (z[0] + z[1] * this.random())), this.size.width - EDGE);
-      const y = Math.round(6 + (H - 70) * this.random()); // high enough for two label lines under the hull
-      this.place(a.address, x, y);
+      const spot = this.spots.get(a.address);
+      if (tick && shooter(act) && spot) {
+        const fire = !this.firing.get(a.address);
+        this.firing.set(a.address, fire);
+        if (fire) { this.place(a.address, spot.x, spot.y); continue; }
+      }
+      const maxY = Math.max(4, this.size.height - 64);
+      let last = null;
+      for (let attempt = 0; attempt < 36; attempt++) {
+        const x = Math.max(30, Math.min(Math.round(this.size.width * (z[0] + z[1] * this.random())), this.size.width - EDGE));
+        const y = Math.round(4 + (maxY - 4) * this.random());
+        last = [x, y];
+        if (this.free(a, x, y)) {
+          this.place(a.address, x, y);
+          break;
+        }
+      }
+      if (last && !this.spots.has(a.address)) this.place(a.address, ...last);
     }
   }
 
   place(address, x, y) {
     const old = this.spots.get(address);
     const left = old ? (x < old.x - 8 ? true : x > old.x + 8 ? false : old.left) : false;
-    this.spots.set(address, { x, y, left });
+    this.spots.set(address, { x, y, left, dx: old ? x - old.x : 0, dy: old ? y - old.y : 0 });
+  }
+
+  // The lean a ship wants at `spot`: toward its target when mining or testing, along its leg when it
+  // patrols, level otherwise. Rounded to the frames there are.
+  aim(a, spot) {
+    const act = this.act(a);
+    if (a.status !== "working" || !spot || !this.zone(act)) return 0;
+    const s = this.hull(a.address);
+    let dx = spot.dx, dy = spot.dy;
+    if (shooter(act) && this.firing.get(a.address)) {
+      const nose = { x: spot.x + s.w, y: spot.y + s.h / 2 }; // these face right
+      let t = null;
+      if (act.act === "test") t = this.drone(a.address);
+      else {
+        const rocks = ROCKS.map((_, i) => { const r = this.rock(i); return { x: r.x, y: r.y + r.size / 2 }; });
+        const ahead = rocks.filter((r) => r.x > nose.x - 10);
+        const pool = ahead.length ? ahead : rocks;
+        t = pool.reduce((b, r) => (Math.hypot(r.x - nose.x, r.y - nose.y) < Math.hypot(b.x - nose.x, b.y - nose.y) ? r : b));
+      }
+      dx = t.x - nose.x; dy = t.y - nose.y;
+    } else if (Math.hypot(dx, dy) < 8) return 0;
+    const deg = (Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI;
+    return Math.max(-TILT_MAX, Math.min(TILT_MAX, TILT_STEP * Math.round(deg / TILT_STEP)));
+  }
+
+  // Ships face the way they fly; holding still to shoot, they face right, toward the rocks and drones.
+  facesLeft(act, spot) {
+    return spot.left && !(shooter(act) && spot.dx === 0 && spot.dy === 0);
+  }
+
+  // One frame of turning: every ship one step closer to its lean, until all are there.
+  turn(cx) {
+    this.turning = null;
+    let more = false;
+    for (const [k, to] of this.tiltTo) {
+      const cur = this.tilt.get(k) ?? 0;
+      if (cur === to) continue;
+      const next = cur + Math.sign(to - cur) * TILT_STEP;
+      this.tilt.set(k, next);
+      if (next !== to) more = true;
+    }
+    if (more) this.turning = cx.timer.after(TURN, (cx) => this.turn(cx));
+    cx.notify();
   }
 
   // Where a ship goes for a status that doesn't patrol.
   rest(a, i, dock) {
     const w = this.size.width;
-    if (a.status === "blocked") return [Math.round(w * 0.22 + (hash(a.address) % 60)), 14 + (i % 3) * 26];
-    if (a.status === "working") return [150, 40]; // compacting: refuelling at the home planet
+    if (this.compact) {
+      const blocked = this.list().filter((x) => x.status === "blocked");
+      if (a.status === "blocked") {
+        const slot = blocked.findIndex((x) => x.address === a.address);
+        return [Math.max(30, Math.min(162 + dock.length * 120 + slot * 112, w - EDGE)), 24];
+      }
+      return [162 + dock.indexOf(a.address) * 120, 26];
+    }
+    if (a.status === "blocked") { // two label lines under it: keep them inside the strip
+      const low = this.size.height - this.hull(a.address).h - 33;
+      return [Math.round(w * 0.22 + (hash(a.address) % 60)), Math.max(24, Math.min(14 + (i % 3) * 26, low))];
+    }
     const slot = dock.indexOf(a.address);
-    return [162 + Math.floor(slot / 2) * 96 + (slot % 2) * 48, slot % 2 ? 62 : 28]; // room for a badge above
+    const h = this.hull(a.address).h;
+    return [DOCK_X + slot * DOCK_PITCH, DOCK_ROWS[slot % 2] - Math.round(h / 2)];
   }
 
   // The agents to show: Herdr's, or the demo fleet.
@@ -283,6 +442,9 @@ export default class Flotilla extends View {
       h = pool[Math.floor(Math.random() * pool.length)];
       entry = { kind: h.kind, seen: now };
       dirty = true;
+      // A terminal key moved to a session earlier and drawn again (the agent left the list and came
+      // back before its new session was known): keep this draw, or every render picks another hull.
+      this.dropped.delete(key);
     }
     if (now - (entry.seen ?? 0) > 3600 * 1000) { entry = { ...entry, seen: now }; dirty = true; }
     if (dirty) {
@@ -297,16 +459,21 @@ export default class Flotilla extends View {
     const s = this.hull(a.address);
     const act = this.act(a);
     const roams = a.status === "working" && this.zone(act);
+    if (roams && !this.spots.has(a.address)) this.retarget(a);
     if (!roams || !this.spots.has(a.address)) {
       const [x, y] = roams
-        ? [Math.round(this.size.width * (0.32 + (hash(a.address) % 30) / 100)), 8 + (i * 23) % (H - 70)]
+        ? [Math.round(this.size.width * (0.32 + (hash(a.address) % 30) / 100)), 8 + (i * 23) % Math.max(1, this.size.height - 70)]
         : this.rest(a, i, dock);
       const cur = this.spots.get(a.address);
       if (!cur || cur.x !== x || cur.y !== y) this.place(a.address, x, y);
     }
     const spot = this.spots.get(a.address);
     const { x, y } = spot;
-    const left = spot.left && act?.act !== "run" && act?.act !== "test"; // mining and testing face the rocks
+    const left = this.facesLeft(act, spot);
+    const lean = this.aim(a, spot);
+    this.tiltTo.set(a.address, lean);
+    if (!this.tilt.has(a.address)) this.tilt.set(a.address, lean);
+    const tilt = this.tilt.get(a.address);
     const working = a.status === "working";
     const sfx = left ? "-l" : "";
     const dir = left ? -1 : 1;
@@ -316,39 +483,51 @@ export default class Flotilla extends View {
     const period = 180 + (hash(a.address) % 5) * 20;
     const what = act?.act;
 
-    const body = div().absolute().left(0).top(0).w(s.w).h(s.h)
-      .loop("top", { from: 0, to: working ? -3 : -1, period: working ? 700 : 2400 + (hash(a.address) % 900) });
+    const body = div().absolute().left(0).top(0).w(s.w).h(s.h);
+    if (!this.calm) body.loop("top", { from: 0, to: working ? -3 : -1, period: working ? 700 : 2400 + (hash(a.address) % 900) });
 
-    // Engine: a flickering flame behind the hull, or the saucer's glow underneath.
+    // Engine: a flickering flame behind the hull.
     if (s.flame && (working || a.status === "blocked") && what !== "compact") {
       const fx = left ? s.w - 3 : -s.flame.w + 3;
       const fy = Math.round((s.h - s.flame.h) / 2);
-      const fl = (n) => image(`${ART}/flame-${s.kind}-${n}${sfx}.png`).absolute().left(fx).top(fy).w(s.flame.w).h(s.flame.h);
-      body.child(frameA(fl(0), period)).child(frameB(fl(1), period));
-    }
-    if (s.glow) {
-      const gl = (n) => image(`${ART}/glow-agy-${n}.png`).absolute().left(3).top(s.h).w(s.glow.w).h(s.glow.h);
-      const p = working ? period * 2 : 900;
-      body.child(frameA(gl(0), p)).child(frameB(gl(1), p));
+      const fl = (n) => tilt
+        ? image(`${ART}/tilt/flame-${s.kind}-${n}-${tiltName(tilt)}${sfx}.png`).absolute()
+          .left(-TILT_PAD).top(-TILT_PAD).w(s.w + 2 * TILT_PAD).h(s.h + 2 * TILT_PAD)
+        : image(`${ART}/flame-${s.flame.art ?? s.kind}-${n}${sfx}.png`).absolute().left(fx).top(fy).w(s.flame.w).h(s.flame.h);
+      if (this.calm) body.child(fl(0));
+      else body.child(frameA(fl(0), period)).child(frameB(fl(1), period));
     }
 
-    body.child(image(`${ART}/ship-${s.kind}${sfx}.png`).absolute().left(0).top(0).w(s.w).h(s.h));
+    body.child(tilt
+      ? image(`${ART}/ships/${tintOf(a.app)}/ship-${s.kind}-${tiltName(tilt)}${sfx}.png`).absolute()
+        .left(-TILT_PAD).top(-TILT_PAD).w(s.w + 2 * TILT_PAD).h(s.h + 2 * TILT_PAD)
+      : image(`${ART}/ships/${tintOf(a.app)}/ship-${s.kind}${sfx}.png`).absolute().left(0).top(0).w(s.w).h(s.h));
 
-    // Badges: red "!" blinks while it waits for you, gold "?" when it finished.
+    // Badges: red "!" blinks while it waits for you, gold check when it finished.
+    const row = this.dockRow(a, dock);
     if (a.status === "blocked") {
-      body.child(image(`${ART}/badge-alert.png`).absolute().left(Math.round(s.w / 2) - 10).top(-24).w(21).h(21)
-        .loop("opacity", { from: -1, to: 2, period: 800, easing: "linear" }));
+      const badge = image(`${ART}/badge-alert.png`).absolute().left(Math.round(s.w / 2) - 10).top(-24).w(21).h(21);
+      if (!this.calm) badge.loop("opacity", { from: -1, to: 2, period: 800, easing: "linear" });
+      body.child(badge);
     } else if (a.status === "done") {
-      body.child(image(`${ART}/badge-done.png`).absolute().left(Math.round(s.w / 2) - 10).top(-24).w(21).h(21)
-        .loop("top", { from: -24, to: -28, period: 1400 }));
+      // Docked: beside the hull on the right, so the rows can sit close; elsewhere above it.
+      const bx = row < 0 ? Math.round(s.w / 2) - 10 : s.w + 3;
+      const by = row < 0 ? -24 : Math.round((s.h - 21) / 2);
+      const badge = image(`${ART}/badge-done.png`).absolute().left(bx).top(by).w(21).h(21);
+      if (!this.calm) badge.loop("top", { from: by, to: by - (row < 0 ? 4 : 2), period: 1400 });
+      body.child(badge);
     }
 
-    const name = `${LABEL[a.app] ?? a.app ?? "?"} · ${a.space_name}`;
+    // The hull color tells the agent, so the label is just the space; untinted agents keep their name.
+    const name = TINT[a.app] ? a.space_name : `${LABEL[a.app] ?? a.app ?? "?"} · ${a.space_name}`;
     const doing = what && ACT_LABEL[this.lang][what];
-    const label = div().absolute().left(-30).top(s.h + (s.glow ? 7 : 3)).w(s.w + 60).flex().flex_col().items_center()
-      .text_size(10).text_color(a.focused ? t.foreground : t.dim)
-      .child(div().child(name));
-    if (doing) label.child(div().text_color(C.gold).child(doing)); // the activity on its own line under the name
+    const detail = a.status === "blocked" ? STATUS_LABEL[this.lang].blocked : doing;
+    const lw = row < 0 ? s.w + 60 : 2 * DOCK_PITCH - 6; // docked: as wide as the gap to the same-row neighbour
+    const label = div().absolute().left(Math.round((s.w - lw) / 2)).top(s.h + 3).w(lw)
+      .flex().flex_col().items_center()
+      .text_size(10).text_color(a.focused ? C.gold : t.dim)
+      .child(div().truncate().child(name));
+    if (detail) label.child(div().truncate().text_color(a.status === "blocked" ? C.red : C.gold).child(detail));
 
     return div().id(`ship-${a.address}`).absolute().left(x).top(y).w(s.w).h(s.h)
       .transition("left", { duration: TICK, easing: "ease-in-out" })
@@ -372,18 +551,23 @@ export default class Flotilla extends View {
     if (!checking() && !this.demo && list.some((a) => a.app === "claude-code" && !this.tried.has(a.address))) this.poll(cx);
 
     const w = this.size.width;
-    const dock = list.filter((a) => a.status === "idle" || a.status === "done").map((a) => a.address);
+    const dock = this.dock(list);
 
-    const rocks = ROCKS.map(([n, size, , y], i) =>
-      image(`${ART}/rock-${n}.png`).absolute().left(rockX(i, w) - size / 2).top(y).w(size).h(size)
-        .loop("top", { from: y, to: y + (i % 2 ? 4 : -4), period: 3800 + i * 700 }));
+    const rocks = ROCKS.map((_, i) => {
+      const r = this.rock(i);
+      const rock = image(`${ART}/rock-${r.n}.png`).absolute().left(r.x - r.size / 2).top(r.y).w(r.size).h(r.size);
+      if (!this.calm) rock.loop("top", { from: r.y, to: r.y + (i % 2 ? 4 : -4), period: 3800 + i * 700 });
+      return rock;
+    });
 
     // Target drones for testing ships: fixed in the strip, the shots fly to them.
     const drones = list.filter((a) => this.act(a)?.act === "test").map((a) => {
       const d = this.drone(a.address);
-      return div().id(`drone-${a.address}`).absolute().left(d.x - 7).top(d.y - 7).w(14).h(14)
-        .border_2().border_color(C.cream).rounded(7).loop("opacity", { from: 0.45, to: 1, period: 900 })
+      const drone = div().id(`drone-${a.address}`).absolute().left(d.x - 7).top(d.y - 7).w(14).h(14)
+        .border_2().border_color(C.cream).rounded(7)
         .child(div().absolute().left(3).top(3).w(4).h(4).bg(C.gold));
+      if (!this.calm) drone.loop("opacity", { from: 0.45, to: 1, period: 900 });
+      return drone;
     });
 
     // Subagents: escorts flying to the same spots as their ship, slower, so they trail behind it.
@@ -393,17 +577,21 @@ export default class Flotilla extends View {
       const spot = this.spots.get(a.address);
       const hull = this.hulls.get(a.address);
       if (!subs || !spot || !hull) continue;
+      const color = TINT_COLOR[tintOf(a.app)];
       const back = spot.left ? 1 : -1;
       for (let k = 0; k < subs; k++) {
         const ex = spot.left ? spot.x + hull.w + 8 + k * 9 : spot.x - 12 - k * 9;
         const ey = spot.y + hull.h / 2 - 2 + (k % 2 ? 7 : -7) * (1 + (k >> 1));
-        escorts.push(div().id(`escort-${a.address}-${k}`).absolute().left(ex + back).top(ey).w(4).h(4).bg(C.gold)
+        escorts.push(div().id(`escort-${a.address}-${k}`).absolute().left(ex + back).top(ey).w(4).h(4).bg(color)
           .transition("left", { duration: TICK + 350 + k * 250, easing: "ease-in-out" })
           .transition("top", { duration: TICK + 350 + k * 250, easing: "ease-in-out" }));
       }
     }
 
     const ships = list.map((a, i) => this.ship(a, i, dock));
+    for (const k of [...this.tiltTo.keys()]) if (!list.some((a) => a.address === k)) { this.tiltTo.delete(k); this.tilt.delete(k); }
+    const turning = [...this.tiltTo].some(([k, to]) => this.tilt.get(k) !== to);
+    if (turning && !this.turning && !checking()) this.turning = cx.timer.after(TURN, (cx) => this.turn(cx));
     if (this.savedDirty && !checking() && !this.demo) {
       const saved = this.saved;
       const now = Date.now();
@@ -412,19 +600,23 @@ export default class Flotilla extends View {
     }
 
     return div().id("root").relative().size_full().overflow_hidden().bg("#2f1f28")
-      .on_size_change((size, cx) => { this.size = size; cx.notify(); })
-      .child(image(`${ART}/band.png`).absolute().left(0).top(0).w(2700).h(H))
+      .on_size_change((size, cx) => { this.size = size; this.retarget(); cx.notify(); })
+      .child(image(`${ART}/band.png`).absolute().left(0).top(0).w(Math.max(2700, w)).h(H))
       .children(this.stars.map((st) => {
         const x = 3 * Math.round((st.fx * w) / 3);
         const p = { from: st.high, to: st.low, period: st.period, easing: "ease-in-out" };
-        if (!st.sparkle) return div().absolute().left(x).top(st.y).w(st.size).h(st.size).bg(st.color).loop("opacity", p);
-        return div().absolute().left(x - 3).top(st.y - 3).w(9).h(9).loop("opacity", p)
-          .child(div().absolute().left(3).top(0).w(3).h(9).bg(st.color))
-          .child(div().absolute().left(0).top(3).w(9).h(3).bg(st.color));
+        const star = st.sparkle
+          ? div().absolute().left(x - 3).top(st.y - 3).w(9).h(9)
+            .child(div().absolute().left(3).top(0).w(3).h(9).bg(st.color))
+            .child(div().absolute().left(0).top(3).w(9).h(3).bg(st.color))
+          : div().absolute().left(x).top(st.y).w(st.size).h(st.size).bg(st.color);
+        if (!this.calm) star.loop("opacity", p);
+        return star;
       }))
-      .child(image(`${ART}/station.png`).absolute().left(-114).top(-60).w(246).h(246)) // home planet, mostly off-strip
-      .child(div().absolute().left(63).top(96).w(3).h(3).bg(C.gold) // city lights on the night side
-        .loop("opacity", { from: 0, to: 1, period: 1600 }))
+      .child(image(`${ART}/station.png`).absolute().left(this.compact ? -86 : -114).top(this.compact ? -54 : -60)
+        .w(this.compact ? 186 : 246).h(this.compact ? 186 : 246))
+      .children(this.calm ? [] : [div().absolute().left(this.compact ? 48 : 63).top(this.compact ? 64 : 96).w(3).h(3).bg(C.gold)
+        .loop("opacity", { from: 0, to: 1, period: 1600 })])
       .children(rocks)
       .children(drones)
       .children(escorts)
