@@ -19,7 +19,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { emit, particle, GO } from "./fx.js";
-import { COMET, untilQuarter, due, comet, shootingStar, shower, blinks, veil } from "./sky.js";
+import { COMET, untilQuarter, due, comet, shootingStar, shower, blinks, veil, ember } from "./sky.js";
 import { agents, run, theme, checking, readTextFile, home, exec, props, shared, setShared } from "herdr";
 
 const ART = "mods/pixel-flotilla/art";
@@ -166,7 +166,7 @@ export default class Flotilla extends View {
     this.firing = new Map(); // address -> true on a shooting ship's hold-and-fire leg
     this.fxGo = false; // false: drawn at their start; true: on their way
     this.fxN = 0;
-    this.sky = null; // the sky event on screen: { n, kind, t0, pos, parts, body, front, veil, go }
+    this.sky = null; // the sky event on screen: { n, kind, t0, pos, parts, embers, body, front, veil, go }
     this.skyN = 0;
     this.follow = null; // the re-render timer while the comet flies
     if (!checking()) this.skyWait(cx);
@@ -201,7 +201,7 @@ export default class Flotilla extends View {
       const spot = this.spots.get(a.address), hull = this.hulls.get(a.address);
       return spot && hull ? { x: spot.x, y: spot.y, w: hull.w, h: hull.h } : null;
     }).filter(Boolean) : [];
-    this.sky = { n, kind, t0: Date.now() + GO, pos: react ? ev.pos : null, parts: ev.parts, body: ev.body, front: blinks(docked, id),
+    this.sky = { n, kind, t0: Date.now() + GO, pos: react ? ev.pos : null, parts: ev.parts, embers: ev.embers ?? [], body: ev.body, front: blinks(docked, id),
       veil: ev.veil, go: false };
     cx.notify();
     cx.timer.after(GO, (cx) => { if (this.sky?.n === n) { this.sky.go = true; cx.notify(); } });
@@ -699,6 +699,7 @@ export default class Flotilla extends View {
       }))
       .children(this.sky?.veil ? [veil(`sky-${this.sky.n}`, w, this.size.height, this.sky.go)] : [])
       .children(this.sky ? this.sky.parts.map((p) => particle(p, this.sky.go)) : [])
+      .children(this.sky ? this.sky.embers.map((e) => ember(e, this.sky.go)) : [])
       .children(this.sky?.body ? [this.sky.body(this.sky.go)] : [])
       .child(image(`${ART}/station.png`).absolute().left(this.compact ? -86 : -114).top(this.compact ? -54 : -60)
         .w(this.compact ? 186 : 246).h(this.compact ? 186 : 246))

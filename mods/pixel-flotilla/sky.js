@@ -12,6 +12,7 @@ import { GO } from "./fx.js";
 
 export const QUARTER = 15 * 60 * 1000;
 export const COMET = 6500; // ms for the comet's head to cross the strip
+const EMBERS = 2800; // ms the last embers on its path outlive the comet
 const STAR = 2400; // ms for a shooting star
 
 const C = {
@@ -50,7 +51,7 @@ export function comet(w, h, rnd, id, opts = {}) {
     const f = Math.max(0, Math.min(1, t / COMET));
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
   };
-  const parts = [];
+  const parts = [], embers = [];
   // Sparks dropped where the head is, drifting back and down while they go out.
   if (!opts.calm) {
     for (let t = 300, i = 0; t < COMET - 400; t += 240, i++) {
@@ -58,6 +59,21 @@ export function comet(w, h, rnd, id, opts = {}) {
       const q = { x: p.x + 10 + rnd() * 16, y: p.y + 4 + rnd() * 10 };
       const s = rnd() < 0.25 ? 6 : 3;
       parts.push(streak(`${id}-s${i}`, p, q, s, GO + t, 900, [C.gold, C.orange, C.red, C.white][i % 4], 1, GO + t + 250, 650));
+    }
+    // Embers: scattered along the path, they hang on after the comet is gone, barely drifting
+    // apart in any direction (no gravity in space); the last are gone within EMBERS ms of it leaving.
+    const N = 60;
+    for (let i = 0; i < N; i++) {
+      const t = Math.round(COMET * (0.08 + 0.86 * (i + rnd() * 0.6) / N));
+      const c = pos(t), p = { x: c.x + (rnd() - 0.5) * 10, y: c.y + (rnd() - 0.5) * 16 };
+      const q = { x: p.x + (rnd() - 0.5) * 8, y: p.y + (rnd() - 0.5) * 8 };
+      // Each starts going out soon after it is born and is gone 1.6-3 s later, so the trail dims
+      // behind the comet: the oldest embers darkest, the newest still bright.
+      const out = GO + t + 200 + Math.round(rnd() * 400), fade = 1400 + Math.round(rnd() * 1000);
+      embers.push({ id: `${id}-e${i}`, x0: p.x, y0: p.y, x1: q.x, y1: q.y, d: GO + t,
+        dur: out + fade - (GO + t), fadeAt: out, fade,
+        cross: i % 3 === 0, color: [C.gold, C.white, C.orange, C.cream][i % 4],
+        period: 300 + Math.round(rnd() * 500), lo: -0.4 + rnd() * 0.5 });
     }
   }
   // The head with its tail, flown as one piece: at a until GO ms after mounting (go), then to b.
@@ -73,7 +89,7 @@ export function comet(w, h, rnd, id, opts = {}) {
       .child(f1.loop("opacity", { from: 7, to: -6, period: FLICKER, easing: "linear" }));
     return el.child(div().absolute().left(-6).top(-6).w(12).h(12).bg(C.white));
   };
-  return { parts, body, veil: !opts.calm, pos, life: GO + COMET + 600 };
+  return { parts, embers, body, veil: !opts.calm, pos, life: GO + COMET + (opts.calm ? 600 : EMBERS + 200) };
 }
 
 // The comet's tail: a ship's engine flame (tools/gen_sprites.py FLAMES), only long. Two frames swapped
@@ -169,4 +185,26 @@ export function blinks(hulls, id) {
 export function veil(id, w, h, go) {
   return div().id(`${id}-veil`).absolute().left(0).top(0).w(w).h(h).bg(C.white)
     .opacity(go ? 0 : 0.16).transition("opacity", { duration: 1400, easing: "ease-out" });
+}
+
+// An ember (comet()'s embers): pops up at d, drifts from (x0, y0) to (x1, y1) until dur, flickers
+// like a coal, and goes out at fadeAt over fade. Every third is a little cross like the sparkling
+// stars, the rest 6 px squares. Three layers, because one element has one opacity: showing up,
+// going out, flickering.
+export function ember(e, go) {
+  const d = Math.max(0, e.d - GO);
+  const move = { duration: e.dur, delay: d, easing: "linear" };
+  const glow = div().absolute().left(0).top(0).w(9).h(9)
+    .loop("opacity", { from: e.lo, to: 1.4, period: e.period, easing: "ease-in-out" });
+  if (e.cross) glow.child(div().absolute().left(3).top(0).w(3).h(9).bg(e.color))
+    .child(div().absolute().left(0).top(3).w(9).h(3).bg(e.color));
+  else glow.child(div().absolute().left(2).top(2).w(6).h(6).bg(e.color));
+  const out = div().absolute().left(0).top(0).w(9).h(9).opacity(go ? 0 : 1)
+    .transition("opacity", { duration: e.fade, delay: Math.max(0, e.fadeAt - GO), easing: "linear" })
+    .child(glow);
+  return div().id(e.id).absolute().left(Math.round((go ? e.x1 : e.x0) - 4)).top(Math.round((go ? e.y1 : e.y0) - 4))
+    .w(9).h(9).opacity(go ? 1 : 0)
+    .transition("opacity", { duration: 16, delay: d, easing: "linear" })
+    .transition("left", move).transition("top", move)
+    .child(out);
 }

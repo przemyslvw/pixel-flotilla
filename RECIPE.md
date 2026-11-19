@@ -136,7 +136,13 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
     smoke, two ragged frames swapped by an opacity `loop` every 200 ms like the engines. The tail
     steps up along the path (elements can't be rotated). The whole comet is one element moved by a
     linear `transition`. As it comes in the sky flashes (a cream veil, 0.16 to 0 in 1.4 s, under
-    everything); it drops a spark every 240 ms that drifts back and down and goes out.
+    everything); it drops a spark every 240 ms that drifts back and down and goes out. 60 embers
+    (gold, white, orange, cream; every third a 9 px cross like the sparkling stars, the rest 6 px
+    squares), scattered up to 8 px around its path, flicker like coals (an opacity `loop`, 300-800
+    ms each), barely drift apart in any direction (no falling), and dim gradually: each starts going
+    out 0.2-0.6 s after it is born and is gone 1.4-2.4 s later, so the trail behind the comet fades
+    from its oldest end, and the last embers are gone about 2.5 s after the comet. Each is three nested elements: one to show up, one to go out, one to
+    flicker, since an element has a single opacity.
   - The fleet reacts: working ships lean toward the comet (re-rendered every 450 ms while it flies,
     the lean steps as usual), ships holding still to mine or test fire their beams at where its head
     will be when the beam lands (while it is ahead of them and on screen), with a white flash and
