@@ -47,9 +47,11 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
     activity in gold on a second line below; the focused agent's label in foreground color, others dim.
     Working ships roam y 6-44 so both lines stay inside the strip.
 - **Ships** (pixel scale 3, facing the way they last moved): cruiser 54x27 (hull and stripes in
-  the agent's color, plum bridge), interceptor 48x21 (dart), saucer 48x18 (plum dome, gold lights), shuttle
-  36x15. Flames are 2-frame gold/white sprites behind the hull; the saucer has a 2-frame gold glow
-  under it instead.
+  the agent's color, plum bridge), interceptor 48x21 (dart), shuttle 36x15,
+  frigate 57x27 (twin booms on a spine), hauler 57x21 (cargo pods above and below), manta 51x27
+  (crescent wing, tips swept forward), scout 36x15 (round pod with a probe), lancer 60x21 (spear
+  nose). All are top views; no hull is wider than 60 px. Flames are 2-frame gold/white sprites
+  behind the hull (the newer hulls borrow the cruiser's, interceptor's or shuttle's).
 - **Agent colors**: the shape is drawn at random, the color comes from the agent's `app`:
   `claude-code` orange `#d97757` (stripes `#f2b08e`), `codex` green `#74aa9c` (`#b4d8cb`),
   `kimi-code` white `#f2f2f2` with black `#141414` stripes (the "K") and windows in the logo's
@@ -57,7 +59,7 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   gradient: the upper 40% of the hull Google green `#00b95c` / yellow `#ffe432` / red `#fc413d`
   from tail to nose, the rest blue `#3186ff`, the lowest row and the stripes light blue `#749bff`; any other app
   cream `#eee1b4` with gold `#dcb860` stripes. Every hull exists in every color:
-  `art/ships/<color>/ship-<hull>[-l].png`; flames, glow and badges stay gold.
+  `art/ships/<color>/ship-<hull>[-l].png`; flames and badges stay gold.
 
 ## How it behaves
 
@@ -157,7 +159,7 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - With an agent working, its ship moves to a new spot about every 2.6 s; with an agent waiting
   for permission, a red `!` blinks over its ship; a finished agent's ship sits by the home planet
   with a gold `?`.
-- Two agents never share a hull while fewer than five agents run.
+- Two agents never share a hull while fewer than nine agents run.
 - A Claude ship is orange whatever hull it drew; a Kimi ship is white with black stripes.
 - With the hook registered, a Claude ship's label changes to "mining" during a Bash command.
 - Stars in the strip blink out of step.

@@ -1,5 +1,6 @@
 // pixel-flotilla: a strip of space under the terminals where every agent is a pixel ship.
-// Each agent gets a random hull when it first shows up (cruiser, interceptor, saucer, shuttle),
+// Each agent gets a random hull when it first shows up (cruiser, interceptor, shuttle,
+// frigate, hauler, manta, scout, lancer; all seen from above),
 // painted in its agent's color (Claude orange, Codex green, Kimi white with blue, agy in the Antigravity gradient, others cream),
 // different from the others' while there are enough. A Claude agent with the hook keeps it for its
 // whole session (a new session, also after /clear, draws again); others keep it per terminal.
@@ -28,8 +29,13 @@ const HULL_KEEP = 3 * 24 * 3600 * 1000; // forget a draw nobody has shown for th
 const HULLS = [
   { kind: "claude", w: 54, h: 27, flame: { w: 9, h: 9 } }, // cruiser
   { kind: "kimi", w: 48, h: 21, flame: { w: 9, h: 9 } }, // interceptor
-  { kind: "agy", w: 48, h: 18, glow: { w: 42, h: 6 } }, // saucer
   { kind: "other", w: 36, h: 15, flame: { w: 6, h: 9 } }, // shuttle
+  // flame.art: whose flame sprite it borrows (art/flame-<art>-<n>.png), default its own kind
+  { kind: "frigate", w: 57, h: 27, flame: { w: 9, h: 9, art: "claude" } }, // twin booms
+  { kind: "hauler", w: 57, h: 21, flame: { w: 9, h: 9, art: "claude" } }, // cargo pods
+  { kind: "manta", w: 51, h: 27, flame: { w: 9, h: 9, art: "kimi" } }, // crescent wing
+  { kind: "scout", w: 36, h: 15, flame: { w: 6, h: 9, art: "other" } }, // round pod
+  { kind: "lancer", w: 60, h: 21, flame: { w: 9, h: 9, art: "kimi" } }, // spear nose
 ];
 // Hull color per agent app: art/ships/<tint>/ (tools/gen_sprites.py TINTS). Escorts get the same color.
 const TINT = { "claude-code": "claude", codex: "codex", "kimi-code": "kimi", antigravity: "agy" };
@@ -288,6 +294,9 @@ export default class Flotilla extends View {
       h = pool[Math.floor(Math.random() * pool.length)];
       entry = { kind: h.kind, seen: now };
       dirty = true;
+      // A terminal key moved to a session earlier and drawn again (the agent left the list and came
+      // back before its new session was known): keep this draw, or every render picks another hull.
+      this.dropped.delete(key);
     }
     if (now - (entry.seen ?? 0) > 3600 * 1000) { entry = { ...entry, seen: now }; dirty = true; }
     if (dirty) {
@@ -324,17 +333,12 @@ export default class Flotilla extends View {
     const body = div().absolute().left(0).top(0).w(s.w).h(s.h)
       .loop("top", { from: 0, to: working ? -3 : -1, period: working ? 700 : 2400 + (hash(a.address) % 900) });
 
-    // Engine: a flickering flame behind the hull, or the saucer's glow underneath.
+    // Engine: a flickering flame behind the hull.
     if (s.flame && (working || a.status === "blocked") && what !== "compact") {
       const fx = left ? s.w - 3 : -s.flame.w + 3;
       const fy = Math.round((s.h - s.flame.h) / 2);
-      const fl = (n) => image(`${ART}/flame-${s.kind}-${n}${sfx}.png`).absolute().left(fx).top(fy).w(s.flame.w).h(s.flame.h);
+      const fl = (n) => image(`${ART}/flame-${s.flame.art ?? s.kind}-${n}${sfx}.png`).absolute().left(fx).top(fy).w(s.flame.w).h(s.flame.h);
       body.child(frameA(fl(0), period)).child(frameB(fl(1), period));
-    }
-    if (s.glow) {
-      const gl = (n) => image(`${ART}/glow-agy-${n}.png`).absolute().left(3).top(s.h).w(s.glow.w).h(s.glow.h);
-      const p = working ? period * 2 : 900;
-      body.child(frameA(gl(0), p)).child(frameB(gl(1), p));
     }
 
     body.child(image(`${ART}/ships/${tintOf(a.app)}/ship-${s.kind}${sfx}.png`).absolute().left(0).top(0).w(s.w).h(s.h));
@@ -350,7 +354,7 @@ export default class Flotilla extends View {
 
     const name = `${LABEL[a.app] ?? a.app ?? "?"} · ${a.space_name}`;
     const doing = what && ACT_LABEL[this.lang][what];
-    const label = div().absolute().left(-30).top(s.h + (s.glow ? 7 : 3)).w(s.w + 60).flex().flex_col().items_center()
+    const label = div().absolute().left(-30).top(s.h + 3).w(s.w + 60).flex().flex_col().items_center()
       .text_size(10).text_color(a.focused ? t.foreground : t.dim)
       .child(div().child(name));
     if (doing) label.child(div().text_color(C.gold).child(doing)); // the activity on its own line under the name
