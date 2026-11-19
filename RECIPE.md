@@ -19,16 +19,17 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   into dark plum and a thin gold ring (ellipse 1.55r by 0.32r, hidden behind the planet's upper
   half); a small cream moon at (400, 92); a gold-to-cream comet from (40, 40) to (210, 104) whose
   trail starts dithered and thickens to a 7 px head.
-- **Sidebar** (268 px, unchanged mods `workspace-chrome`, `spaces`, `agents`) on
-  `#3a2631d0`.
+- **Sidebar** (268 px, `workspace-chrome`, a themed `spaces` clone and `agents`) on
+  `#3a2631d0`. Space avatars use muted theme cyan, gold, blue, pink, green and red instead of
+  the stock saturated avatar palette.
 - **Tab bar** (42 px, `tabs`) and **status bar** (28 px, `workspace-status`) as in Herdr's
   default layout, in the theme's chrome.
 - **Panes**: cards with radius 10, gap 8, 8 px padding around the work area, a 1 px `border`
   border and a 1 px gold focus border, a 30 px `pane` header, `lone: true`. Pane background
   `#2f1f2873` and `terminal_opacity: 0.6`, so the scene shows faintly through the text.
 - **Terminal theme** `Pixel-Flotilla`: background `#2f1f28`, foreground `#eee1b4`, selection
-  `#6b4958`, cursor `#dcb860`, ANSI `#4e3440 #d97a6c #a9b56e #dcb860 #8c9bc4 #c98aa6 #86b8a8
-  #d9c99a`, bright `#7a5a69 #ef9282 #c2cf86 #f2d27a #a8b6dc #e0a4bf #a2d2c2 #f6ecc4`; panel
+  `#6b4958`, cursor `#dcb860`, ANSI `#72515f #d97a6c #a9b56e #dcb860 #8c9bc4 #c98aa6 #86b8a8
+  #d9c99a`, bright `#a07d8b #ef9282 #c2cf86 #f2d27a #a8b6dc #e0a4bf #a2d2c2 #f6ecc4`; panel
   overrides accent `#dcb860`, border `#5a3d4b`, chrome `#3a2631`.
 - **The flotilla strip** (108 px, between the work area and the status bar), left to right:
   - a static band (2700x108, pixel scale 3): night `#2f1f28` dithered into deep plum toward the
@@ -43,9 +44,10 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
     light on the night side at left 63, top 96 pulsing every 1.6 s;
   - five plum asteroids (24-60 px, cream rim on the upper left, dark craters) spread over the
     right 38% of the strip, each bobbing 4 px;
-  - one ship per agent, with a 10 px label under it: `<agent> · <space>`, and with the hook the
-    activity in gold on a second line below; the focused agent's label in foreground color, others dim.
-    Working ships roam y 6-44 so both lines stay inside the strip.
+  - one ship per agent, with a 10 px label under it: the space name only (the hull color tells
+    the agent; agents without their own color get `<agent> · <space>`), and with the hook the
+    activity in gold on a second line below; the focused agent's label is gold, others dim.
+    Working ships roam y 4-44 so both lines stay inside the strip and avoid other ships' labels.
 - **Ships** (pixel scale 3, facing the way they last moved): cruiser 54x27 (hull and stripes in
   the agent's color, plum bridge), interceptor 48x21 (dart), shuttle 36x15,
   frigate 57x27 (twin booms on a spine), hauler 57x21 (cargo pods above and below), manta 51x27
@@ -70,20 +72,34 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   saved with `setShared("pixel-flotilla.hulls", {key: {kind, seen}})`, so they survive mod
   reloads and Herdr restarts; written after render in a task; dropped after 3 days unseen.
   The mod reads each Claude agent's file once when it appears, even when idle.
-- **working**: patrols: every 2.6 s it picks a random spot in its zone (default from 30% of the
-  width to the right edge, at most width - 90 px so the hull and label stay inside) and glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s;
+- **working**: patrols: every 2.6 s it tries up to 36 random spots in its zone (default from 30% of
+  the width to the right edge, at most width - 90 px), rejecting bounds that overlap another ship,
+  badge or label, then glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s;
   engine flickers (frames swapped by an opacity loop past 0..1, 180-260 ms).
-- **blocked**: holds at about 22% of the width; flame on; a 21 px red `!` badge above blinks
-  every 0.8 s.
-- **done**: flies to the dock right of the home planet; a gold `?` badge above bobs.
-- **idle**: at the dock at full opacity (not dimmed), bobbing 1 px slowly. Dock slots: two rows (top 28, 62; the second shifted 48 px right),
-  96 px apart from x 162; compacting ships park at x 150.
+- **blocked**: holds at about 22% of the width, with the original three-row placement; flame on;
+  a 21 px red `!` badge above blinks every 0.8 s and a red "needs you" / "czeka na Ciebie" line appears under the name.
+- **done**: flies to the dock right of the home planet; a gold check badge beside it bobs.
+- **idle**: at the dock at full opacity (not dimmed), bobbing 1 px slowly. The dock is a zigzag
+  hugging the home planet: slot n at x 144 + 46·n, even slots in the upper row (hull centered on
+  y 22), odd slots in the lower row (hull centered on y 68). Labels are always under the hull; the
+  upper row's labels end above the lower row's hulls. Docked labels are 86 px wide (twice the pitch
+  minus 6) and truncate. A docked ship's gold check sits beside the hull on the right (bobbing 2 px),
+  not above it. Compacting ships take the next dock slots after idle and done ones. Compact keeps
+  one row at top 26.
 - **Click** a ship: `agent.focus {terminal}`. Hover: tooltip `space / tab: title (status)`.
 - **With the Claude Code hook**, while Herdr says a Claude agent is working, its activity file
   (`~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json`, polled every 1 s, ignored when older
   than 15 min) picks the label and the zone: think and web from 18%, scan from 22% (both to the right edge), run (any Bash)
   from 50% into the rock field to the right edge, build and test the default zone, compact parks at the home planet.
   Mining and testing ships face right.
+- **Tilt**: a working ship leans toward where it flies (the angle of its current leg), or, when
+  mining or testing, toward its rock or drone; docked, blocked and compacting ships stay level.
+  The lean is rounded to 10 degrees and capped at 30. Frames are pre-rendered by `gen_sprites.py`
+  with RotSprite (Scale2x three times, rotate, sample back), for every hull and tint, as
+  `art/ships/<tint>/ship-<kind>-u10|u20|u30|d10|d20|d30[-l].png` on a canvas padded 6 grid pixels
+  (18 px) around the hull, and the flames as `art/tilt/flame-<kind>-<n>-<tilt>[-l].png` on the same
+  canvas. A change of lean steps through the frames between, one every 90 ms. Exhaust and shots
+  leave from the turned nose and tail.
 - **Effects** (`fx.js`) live in the strip, not on the hull: once emitted they stay where they were
   born or fly their own line while the ship moves on. On every 2.6 s tick each working ship emits a
   batch for the leg it starts: the batch is mounted at its start, and 60 ms later its end state is
@@ -115,6 +131,12 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   fleet in every state (names api, web, docs, infra, shell), for screenshots; clicks do nothing.
 - **Language**: labels in Polish when `FLOTILLA_LANG`, `LC_ALL`, `LC_MESSAGES` or `LANG` starts
   with `pl`, English otherwise.
+- **Compact**: the separate `Pixel-Flotilla-Compact` layout sets the strip to 78 px and
+  `{"compact": true}`. It uses one dock row, a smaller home planet and rocks, and tighter patrol
+  heights. The background band covers window widths beyond 2700 px.
+- **Calm**: `{"calm": true}` on the flotilla block reduces the animated stars from 46 to 12 and
+  makes stars, rocks, docked ships, badges, flames and drones static. Working ships still patrol
+  and emit effects so their state remains visible.
 
 ## Built from
 
@@ -122,13 +144,16 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   `background: {image: "mods/pixel-flotilla/art/bg.png", fit: "cover"}`,
   `terminal_opacity: 0.6`, the sidebar background and pane look above, and a block
   `{id: "flotilla", size: {px: 108}, content: {mod: "pixel-flotilla"}}` inserted in `work`
-  before `status`. Preview `layouts/Pixel-Flotilla.png`.
+  before `status`. `Pixel-Flotilla-Compact.json` uses 78 px and the compact prop. Previews beside both.
 - `themes/Pixel-Flotilla.json`: the terminal theme.
 - `mods/pixel-flotilla/main.js` (one `View`), `mod.json` (`place: "none"`), `art/` (PNG sprites
   and the window background). Uses `agents()`, `theme()`, `run("agent.focus")`,
   `readTextFile`, `home()`, `exec("sh")` once for the language, `checking()`. Animation is all
   native: `loop` (opacity, top, left), `transition` (left, top), `.tooltip`, `.on_size_change`.
   Timers: one 2.6 s retarget timer while any agent works, one 1 s poll while a Claude agent works.
+- `mods/pixel-flotilla-spaces/`: the shipped `spaces` mod with only its avatar `MARK` palette
+  changed to the theme colors and a `checking()` guard before machine polling and timers. Its stock
+  Git queries, folder watches, machine management and `hc` behavior are unchanged.
 - `integrations/claude-code/pixel-flotilla-activity.py`: a Claude Code command hook, `async`,
   for the ten events listed in the README; it maps tools to activities (Edit/Write: build,
   Read/Grep/Glob: scan, Bash: run or test, WebSearch/WebFetch: web) and writes the file
@@ -149,16 +174,19 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   it and looks glued on. Emit particles into the strip instead (`fx.js`).
 - Effects cost one extra render per tick (the GO step), only while someone works.
 - Only Claude Code has the activity hook; other agents show their status only.
-- Every running animation keeps the window redrawing; the strip is never fully idle while it
-  shows.
+- Every running animation keeps the window redrawing; the default strip is never fully idle while
+  it shows. Calm mode stops the decorative loops.
 
 ## Done when
 
-- `herdr-app check ~/.config/herdr-app/mods/pixel-flotilla` passes.
-- Switching to `Pixel-Flotilla` shows the plum scene through the terminals, no `layout.error`.
-- With an agent working, its ship moves to a new spot about every 2.6 s; with an agent waiting
-  for permission, a red `!` blinks over its ship; a finished agent's ship sits by the home planet
-  with a gold `?`.
+- `herdr-app check ~/.config/herdr-app/mods/pixel-flotilla` and the spaces clone both pass.
+- Space avatars use the muted terminal palette in both layouts; all stock Spaces actions still work.
+- Switching to `Pixel-Flotilla` or `Pixel-Flotilla-Compact` shows the plum scene through clear,
+  readable terminals, no `layout.error`; the compact strip is 78 px high.
+- With an agent working, its ship moves to a new spot about every 2.6 s without covering another
+  ship's label; with an agent waiting for permission, a red `!` blinks over its ship; a finished
+  agent's ship sits by the home planet with a gold check. Idle and done ships use the original dock.
+- With `calm: true`, stars, rocks and resting ships stay still.
 - Two agents never share a hull while fewer than nine agents run.
 - A Claude ship is orange whatever hull it drew; a Kimi ship is white with black stripes.
 - With the hook registered, a Claude ship's label changes to "mining" during a Bash command.

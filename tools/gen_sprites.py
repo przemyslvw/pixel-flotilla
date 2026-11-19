@@ -2,6 +2,9 @@
 
 Every sprite is drawn on a small grid and upscaled x3 (nearest neighbour).
 Ships face right; a mirrored "-l" copy faces left.
+Tilted ships (nose up "u<deg>" / down "d<deg>") are rotated with RotSprite (Scale2x three
+times, rotate, sample back) on a canvas padded by TILT_PAD pixels on every side, hull centred.
+Their flames are rendered on the same canvas, so the mod lays both over the hull box alike.
 
 Usage: python3 -I tools/gen_sprites.py mods/pixel-flotilla/art
 """
@@ -182,12 +185,12 @@ RRRWRRR
 """,
     "done": """
 .GGGGG.
-GGWWWGG
-GGGGWGG
-GGGWWGG
-GGGWGGG
 GGGGGGG
-.GGWGG.
+GGGGGWG
+GGGGWWG
+GGWGWGG
+GGWWGGG
+.GGGGG.
 """,
 }
 
@@ -211,6 +214,52 @@ def grid(text, tint=None):
             elif pal.get(ch):
                 img.putpixel((x, y), pal[ch])
     return img
+
+
+TILTS = (10, 20, 30)  # degrees, both ways; 0 is the plain sprite
+TILT_PAD = 6  # grid pixels around the hull, so a 30 degree turn of the longest hull fits
+FLAME_OF = {"claude": "claude", "kimi": "kimi", "other": "other", "frigate": "claude",
+            "hauler": "claude", "manta": "kimi", "scout": "other", "lancer": "kimi"}  # main.js HULLS
+
+
+def scale2x(img):
+    w, h = img.size
+    src = img.load()
+    out = Image.new("RGBA", (w * 2, h * 2))
+    dst = out.load()
+    px = lambda x, y: src[min(max(x, 0), w - 1), min(max(y, 0), h - 1)]
+    for y in range(h):
+        for x in range(w):
+            p = src[x, y]
+            a, b, c, d = px(x, y - 1), px(x + 1, y), px(x - 1, y), px(x, y + 1)
+            dst[2 * x, 2 * y] = a if c == a and c != d and a != b else p
+            dst[2 * x + 1, 2 * y] = b if a == b and a != c and b != d else p
+            dst[2 * x, 2 * y + 1] = c if d == c and d != b and c != a else p
+            dst[2 * x + 1, 2 * y + 1] = d if b == d and b != a and d != c else p
+    return out
+
+
+def rotsprite(img, deg):
+    """Rotate pixel art counterclockwise (nose up for a right-facing ship) without breaking lines."""
+    big = scale2x(scale2x(scale2x(img))).rotate(deg, resample=Image.NEAREST)
+    small = Image.new("RGBA", img.size)
+    sp, bp = small.load(), big.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            sp[x, y] = bp[x * 8 + 4, y * 8 + 4]
+    return small
+
+
+def padded(img, at=(0, 0), size=None):
+    """img on a transparent canvas the size of the padded hull, at `at` from the hull's top left."""
+    w, h = size or img.size
+    out = Image.new("RGBA", (w + 2 * TILT_PAD, h + 2 * TILT_PAD))
+    out.alpha_composite(img, (TILT_PAD + at[0], TILT_PAD + at[1]))
+    return out
+
+
+def tilt_name(deg):
+    return f"u{deg}" if deg > 0 else f"d{-deg}"
 
 
 def save(img, path, mirror=False):
@@ -339,6 +388,22 @@ def main():
         (out / "ships" / tint).mkdir(parents=True, exist_ok=True)
         for name, art in SHIPS.items():
             sizes[name] = save(grid(art, colors), out / "ships" / tint / f"ship-{name}.png", mirror=True)
+    # Tilted hulls and, per hull, their flames placed as main.js does (tail overlap 1, centred).
+    (out / "tilt").mkdir(parents=True, exist_ok=True)
+    for name, art in SHIPS.items():
+        hull = grid(art)
+        for tint, colors in TINTS.items():
+            base = padded(grid(art, colors))
+            for deg in TILTS:
+                for d in (deg, -deg):
+                    save(rotsprite(base, d), out / "ships" / tint / f"ship-{name}-{tilt_name(d)}.png", mirror=True)
+        for i, fart in enumerate(FLAMES[FLAME_OF[name]]):
+            flame = grid(fart)
+            at = (-flame.width + 1, (hull.height - flame.height) // 2)
+            base = padded(flame, at, hull.size)
+            for deg in TILTS:
+                for d in (deg, -deg):
+                    save(rotsprite(base, d), out / "tilt" / f"flame-{name}-{i}-{tilt_name(d)}.png", mirror=True)
     for name, frames in FLAMES.items():
         for i, art in enumerate(frames):
             sizes[f"flame-{name}-{i}"] = save(grid(art), out / f"flame-{name}-{i}.png", mirror=True)

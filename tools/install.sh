@@ -2,7 +2,7 @@
 # Installs Pixel Flotilla into the Herdr app's home (real files: Herdr loads images and
 # reloads mods only from real files inside its home). Run it again after a `git pull`.
 #
-#   tools/install.sh                 layout, theme and mod
+#   tools/install.sh                 layouts, theme and mod
 #   tools/install.sh --integrations  also links the Claude Code activity hook to ~/.claude/hooks
 set -eu
 
@@ -14,14 +14,17 @@ if [ ! -d "$home" ]; then
   exit 1
 fi
 
-mkdir -p "$home/layouts" "$home/themes" "$home/mods/pixel-flotilla"
-cp "$repo/layouts/Pixel-Flotilla.json" "$repo/layouts/Pixel-Flotilla.png" "$home/layouts/"
+mkdir -p "$home/layouts" "$home/themes" "$home/mods/pixel-flotilla" "$home/mods/pixel-flotilla-spaces"
+cp "$repo/layouts/Pixel-Flotilla.json" "$repo/layouts/Pixel-Flotilla.png" \
+  "$repo/layouts/Pixel-Flotilla-Compact.json" "$repo/layouts/Pixel-Flotilla-Compact.png" "$home/layouts/"
 cp "$repo/themes/Pixel-Flotilla.json" "$home/themes/"
 cp -R "$repo/mods/pixel-flotilla/." "$home/mods/pixel-flotilla/"
+cp -R "$repo/mods/pixel-flotilla-spaces/." "$home/mods/pixel-flotilla-spaces/"
 echo "Installed into $home"
 
 if command -v herdr-app >/dev/null 2>&1; then
   herdr-app check "$home/mods/pixel-flotilla"
+  herdr-app check "$home/mods/pixel-flotilla-spaces"
 fi
 
 if [ "${1:-}" = "--integrations" ]; then
