@@ -19,6 +19,10 @@ little ship.
   Blocked (waiting for you): it stops and a red `!` blinks over it. Done: it flies back to the
   home planet with a gold check. Idle: it rests at the dock. Click a ship to show its agent.
 - **The sky lives.** Stars blink at random, asteroids drift, city lights blink on the home planet's night side.
+- **The sky keeps time.** On the hour a burning comet crosses the strip with a long flickering
+  flame for a tail: the sky flashes, working ships turn to it, miners and testers shoot at it and
+  docked ships blink. At a quarter past and a quarter to a shooting star crosses the sky, and at
+  half past a small meteor shower falls.
 - **Optional Claude Code activity.** With the hook installed, a Claude Code ship also says what
   it is doing (thinking, scanning, building, mining, testing, listening, refuelling) and flies to
   the matching part of the strip, with effects that stay in space instead of riding on the hull:
@@ -55,7 +59,10 @@ herdr-app do layout.switch --name Pixel-Flotilla-Compact
 ```
 
 To stop decorative motion (twinkling, bobbing and blinking), add `"calm": true` to the
-flotilla block's `props` in either layout. Working ships still move to show their status.
+flotilla block's `props` in either layout. Working ships still move to show their status, and
+only the hourly comet still crosses, quietly.
+
+To see the sky events without waiting for the clock, set the props to `{"demo": "sky"}`.
 
 ### Activity hook (optional, Claude Code)
 

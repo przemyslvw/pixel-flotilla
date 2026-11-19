@@ -40,7 +40,8 @@ const centre = (ship, p) => ({ x: p.x + ship.hull.w / 2, y: p.y + ship.hull.h / 
 /**
  * The particles for one tick.
  * ships: [{ key, act, hull, from, to, left, err, test, tilt, shoot }]  (from/to: the hull's top-left)
- * world: { w, tick, rocks: [{x, y, r}], drone(key) -> {x, y}, planet: x of its right limb }
+ * world: { w, tick, rocks: [{x, y, r}], drone(key) -> {x, y}, planet: x of its right limb,
+ *          comet: null, or (ms into this batch) -> the comet's head {x, y}, or null when it is gone }
  */
 export function emit(ships, world, seed) {
   const out = [];
@@ -81,6 +82,17 @@ export function emit(ships, world, seed) {
   const flash = (p, d, color, size = 14, dur = 300) =>
     add({ kind: "dot", x0: p.x, y0: p.y, x1: p.x, y1: p.y, s0: 2, s1: size, o0: 1, o1: 0, d, dur, color, centred: true });
 
+  // Where to aim from `from`, at `t`, to hit the comet: where its head will be when the shot lands.
+  const atComet = (from, t) => {
+    let land = t, p = null;
+    for (let i = 0; i < 3; i++) {
+      p = world.comet(land);
+      if (!p) return null;
+      land = t + Math.max(120, Math.round(Math.hypot(p.x - from.x, p.y - from.y) / 0.9));
+    }
+    return p;
+  };
+
   for (const ship of ships) {
     const moving = Math.hypot(ship.to.x - ship.from.x, ship.to.y - ship.from.y) > 8;
     const back = ship.left ? 1 : -1; // away from the nose
@@ -94,7 +106,22 @@ export function emit(ships, world, seed) {
       }
     }
 
-    switch (ship.act) {
+    // The comet (sky.js) is passing: ships holding still to shoot fire at it instead of their target.
+    let salute = false;
+    if (world.comet && ship.shoot) {
+      for (const t of [80, 900, 1700]) {
+        const from = nose(ship, at(ship, t, world.tick));
+        const p = atComet(from, t);
+        if (!p || p.x < from.x - 10 || p.x < 10 || p.x > world.w - 10 || p.y < 2) continue; // ahead, on screen
+        const land = bolt(from, p, t, C.gold);
+        if (land == null) continue;
+        salute = true;
+        flash(p, land, C.white, 16, 200);
+        burst(p, land, 4, 16, [C.gold, C.white], 420);
+      }
+    }
+
+    if (!salute) switch (ship.act) {
       case "think": // motes rising from the bridge, left behind on the way
         for (const t of [200, 750, 1300]) {
           const p = at(ship, t, world.tick);

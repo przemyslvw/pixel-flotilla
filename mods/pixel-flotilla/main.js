@@ -13,9 +13,13 @@
 // Labels are English, or Polish when the system language is Polish (FLOTILLA_LANG=en|pl forces one).
 // Layout props {"demo": true} show a made-up fleet in every state, for screenshots.
 // {"compact": true} fits a 78 px strip; {"calm": true} stops decorative motion.
+// On the quarter hour something crosses the sky: a comet on the hour, a meteor shower at half past,
+// a shooting star at a quarter past and to (sky.js);
+// calm keeps only the comet, without its flash and the fleet's reaction. {"demo": "sky"} shows them often.
 
 import { View, div, image } from "gpui-kit";
 import { emit, particle, GO } from "./fx.js";
+import { COMET, untilQuarter, due, comet, shootingStar, shower, blinks, veil, ember } from "./sky.js";
 import { agents, run, theme, checking, readTextFile, home, exec, props, shared, setShared } from "herdr";
 
 const ART = "mods/pixel-flotilla/art";
@@ -27,8 +31,11 @@ const DOCK_X = 144; // the first slot, just off the planet's edge
 const DOCK_PITCH = 34; // between neighbours; same-row ships are twice this apart
 const DOCK_ROWS = [22, 68]; // hull center lines of the upper and lower row
 const TICK = 2600; // how often working ships pick a new spot (ms); also their flight time
+const LAUNCH = 1500; // the first leg out of the dock (or from blocked, refuelling): shorter than a patrol leg
 const EDGE = 90; // keeps the widest hull and its label inside the strip's right edge
 const POLL = 1000; // activity files, only while a Claude agent works
+const SKY_DEMO = 12_000; // props {"demo": "sky"}: an event this often: comet, shooting star, shower in turn
+const FOLLOW = 450; // while the comet flies, re-render this often so the ships' lean follows it
 // Tilt: working ships lean toward where they fly, or where they shoot when mining and testing.
 // Frames come from tools/gen_sprites.py (TILTS, TILT_PAD): every 10 degrees up to 30, on a canvas
 // padded 18 px around the hull. A change of lean steps through the frames between, one per TURN ms.
@@ -82,6 +89,9 @@ const DEMO_FX = [
 ].map(([act, more], i) => ({ address: `fx-${i}`, app: "claude-code", status: "working", space_name: act, tab_name: "1",
   title: act, act, ...more }));
 
+// props {"demo": "sky"}: ships that react to the comet (shooting, patrolling, docked).
+const DEMO_SKY = [...DEMO_FX.filter((a) => ["run", "test", "think"].includes(a.act)), DEMO[3], DEMO[4]];
+
 const ROCKS = [
   // [image, size, x as share of the field, y]
   [0, 60, 0.94, 20], [3, 48, 0.83, 52], [1, 42, 0.72, 8], [2, 30, 0.88, 4], [4, 24, 0.66, 70],
@@ -120,6 +130,7 @@ export default class Flotilla extends View {
   init(_props, cx) {
     const p = props() ?? {};
     this.demo = !!p.demo;
+    this.demoSky = p.demo === "sky"; // the effects fleet, with a sky event every SKY_DEMO ms
     this.demoFx = p.demo === "fx"; // props {"demo": true}: a made-up fleet in every state, for screenshots
     this.compact = !!p.compact;
     this.calm = !!p.calm;
@@ -135,6 +146,8 @@ export default class Flotilla extends View {
     }
     this.size = { width: 1200, height: this.compact ? COMPACT_H : H };
     this.spots = new Map(); // address -> { x, y, left }
+    this.roaming = new Set(); // addresses that patrolled last render: a new one leaves its rest spot at once
+    this.launched = new Map(); // address -> when it left its rest spot; its first leg flies LAUNCH ms
     this.hulls = new Map(); // address -> hull on screen, from the saved draw for its key
     this.sessions = new Map(); // address -> Claude session_id, from the hook's file
     this.tried = new Set(); // addresses whose hook file was read at least once
@@ -153,6 +166,63 @@ export default class Flotilla extends View {
     this.firing = new Map(); // address -> true on a shooting ship's hold-and-fire leg
     this.fxGo = false; // false: drawn at their start; true: on their way
     this.fxN = 0;
+    this.sky = null; // the sky event on screen: { n, kind, t0, pos, parts, embers, body, front, veil, go }
+    this.skyN = 0;
+    this.follow = null; // the re-render timer while the comet flies
+    if (!checking()) this.skyWait(cx);
+  }
+
+  // Wait for the next quarter hour (or the next demo event).
+  skyWait(cx) {
+    if (this.demoSky) {
+      cx.timer.after(this.skyN ? SKY_DEMO : 1500, (cx) => {
+        this.skyStart(cx, ["comet", "star", "shower"][this.skyN % 3]);
+        this.skyWait(cx);
+      });
+      return;
+    }
+    cx.timer.after(untilQuarter() + 200, (cx) => {
+      const kind = due();
+      if (kind && !(this.calm && kind !== "comet")) this.skyStart(cx, kind);
+      this.skyWait(cx);
+    });
+  }
+
+  skyStart(cx, kind) {
+    const n = ++this.skyN;
+    const id = `sky-${n}`;
+    const { width: w, height: h } = this.size;
+    const rnd = () => this.random();
+    const ev = kind === "comet" ? comet(w, h, rnd, id, { calm: this.calm })
+      : kind === "shower" ? shower(w, h, rnd, id) : shootingStar(w, h, rnd, id);
+    const react = kind === "comet" && !this.calm;
+    // Docked ships blink: the ones at rest spots, idle or done.
+    const docked = react ? this.list().filter((a) => a.status === "idle" || a.status === "done").map((a) => {
+      const spot = this.spots.get(a.address), hull = this.hulls.get(a.address);
+      return spot && hull ? { x: spot.x, y: spot.y, w: hull.w, h: hull.h } : null;
+    }).filter(Boolean) : [];
+    this.sky = { n, kind, t0: Date.now() + GO, pos: react ? ev.pos : null, parts: ev.parts, embers: ev.embers ?? [], body: ev.body, front: blinks(docked, id),
+      veil: ev.veil, go: false };
+    cx.notify();
+    cx.timer.after(GO, (cx) => { if (this.sky?.n === n) { this.sky.go = true; cx.notify(); } });
+    if (react) {
+      this.follow?.cancel();
+      this.follow = cx.timer.every(FOLLOW, (cx) => cx.notify());
+    }
+    cx.timer.after(ev.life, (cx) => {
+      if (this.sky?.n !== n) return;
+      this.sky = null;
+      if (react) { this.follow?.cancel(); this.follow = null; }
+      cx.notify();
+    });
+  }
+
+  // The comet's head at time `t` (Date.now() ms), while it is on its way and the fleet reacts to it.
+  cometAt(t) {
+    const s = this.sky;
+    if (!s?.pos) return null;
+    const ms = t - s.t0;
+    return ms >= 0 && ms <= COMET ? s.pos(ms) : null;
   }
 
   // Slow timers, only while needed: retargeting while someone works, the activity poll while Claude works.
@@ -251,6 +321,7 @@ export default class Flotilla extends View {
         left: this.facesLeft(act, to), tilt: this.aim(a, to), shoot: shooter(act) && !!this.firing.get(a.address) });
     }
     const w = this.size.width;
+    const now = Date.now();
     const world = {
       w, tick: TICK,
       rocks: ROCKS.map((_, i) => {
@@ -259,6 +330,7 @@ export default class Flotilla extends View {
       }),
       drone: (key) => this.drone(key),
       planet: 124,
+      comet: this.sky?.pos ? (ms) => this.cometAt(now + ms) : null,
     };
     this.fx = emit(ships, world, ++this.fxN);
     this.fxGo = false;
@@ -351,7 +423,10 @@ export default class Flotilla extends View {
     if (a.status !== "working" || !spot || !this.zone(act)) return 0;
     const s = this.hull(a.address);
     let dx = spot.dx, dy = spot.dy;
-    if (shooter(act) && this.firing.get(a.address)) {
+    const c = this.cometAt(Date.now() + 300);
+    if (c && c.x > 0 && c.x < this.size.width) { // everyone working turns to the comet while it passes
+      dx = c.x - (spot.x + s.w / 2); dy = c.y - (spot.y + s.h / 2);
+    } else if (shooter(act) && this.firing.get(a.address)) {
       const nose = { x: spot.x + s.w, y: spot.y + s.h / 2 }; // these face right
       let t = null;
       if (act.act === "test") t = this.drone(a.address);
@@ -409,7 +484,7 @@ export default class Flotilla extends View {
 
   // The agents to show: Herdr's, or the demo fleet.
   list() {
-    return this.demo ? (this.demoFx ? DEMO_FX : DEMO) : agents();
+    return this.demo ? (this.demoSky ? DEMO_SKY : this.demoFx ? DEMO_FX : DEMO) : agents();
   }
 
   // Whose ship it is: the Claude session when the hook told us, else the terminal.
@@ -459,7 +534,12 @@ export default class Flotilla extends View {
     const s = this.hull(a.address);
     const act = this.act(a);
     const roams = a.status === "working" && this.zone(act);
-    if (roams && !this.spots.has(a.address)) this.retarget(a);
+    // Just started patrolling (from the dock, blocked or refuelling): fly off now, not on the next tick.
+    if (roams && (!this.spots.has(a.address) || !this.roaming.has(a.address))) {
+      if (this.spots.has(a.address)) this.launched.set(a.address, Date.now());
+      this.retarget(a);
+    }
+    if (roams) this.roaming.add(a.address); else this.roaming.delete(a.address);
     if (!roams || !this.spots.has(a.address)) {
       const [x, y] = roams
         ? [Math.round(this.size.width * (0.32 + (hash(a.address) % 30) / 100)), 8 + (i * 23) % Math.max(1, this.size.height - 70)]
@@ -475,6 +555,9 @@ export default class Flotilla extends View {
     if (!this.tilt.has(a.address)) this.tilt.set(a.address, lean);
     const tilt = this.tilt.get(a.address);
     const working = a.status === "working";
+    const launch = Date.now() - (this.launched.get(a.address) ?? 0) < LAUNCH;
+    if (!launch) this.launched.delete(a.address);
+    const fly = launch ? { duration: LAUNCH, easing: "ease-in-out" } : { duration: TICK, easing: "ease-in-out" };
     const sfx = left ? "-l" : "";
     const dir = left ? -1 : 1;
     const front = left ? 0 : s.w; // the nose
@@ -530,8 +613,8 @@ export default class Flotilla extends View {
     if (detail) label.child(div().truncate().text_color(a.status === "blocked" ? C.red : C.gold).child(detail));
 
     return div().id(`ship-${a.address}`).absolute().left(x).top(y).w(s.w).h(s.h)
-      .transition("left", { duration: TICK, easing: "ease-in-out" })
-      .transition("top", { duration: TICK, easing: "ease-in-out" })
+      .transition("left", fly)
+      .transition("top", fly)
       .tooltip(`${a.space_name} / ${a.tab_name}: ${a.title || a.app || ""} (${a.status}${what ? `, ${what}` : ""})`)
       .on_click(() => { if (!this.demo) run("agent.focus", { terminal: a.address }); })
       .child(body).child(label);
@@ -543,7 +626,8 @@ export default class Flotilla extends View {
     this.saved = { ...(this.demo ? {} : shared(HULL_KEY) ?? {}), ...this.mine };
     for (const k of this.dropped) delete this.saved[k];
     this.savedDirty = false;
-    for (const map of [this.spots, this.hulls, this.sessions]) {
+    for (const k of [...this.roaming]) if (!list.some((a) => a.address === k)) this.roaming.delete(k);
+    for (const map of [this.spots, this.launched, this.hulls, this.sessions]) {
       for (const k of [...map.keys()]) if (!list.some((a) => a.address === k)) map.delete(k);
     }
     for (const k of [...this.tried]) if (!list.some((a) => a.address === k)) this.tried.delete(k);
@@ -613,6 +697,10 @@ export default class Flotilla extends View {
         if (!this.calm) star.loop("opacity", p);
         return star;
       }))
+      .children(this.sky?.veil ? [veil(`sky-${this.sky.n}`, w, this.size.height, this.sky.go)] : [])
+      .children(this.sky ? this.sky.parts.map((p) => particle(p, this.sky.go)) : [])
+      .children(this.sky ? this.sky.embers.map((e) => ember(e, this.sky.go)) : [])
+      .children(this.sky?.body ? [this.sky.body(this.sky.go)] : [])
       .child(image(`${ART}/station.png`).absolute().left(this.compact ? -86 : -114).top(this.compact ? -54 : -60)
         .w(this.compact ? 186 : 246).h(this.compact ? 186 : 246))
       .children(this.calm ? [] : [div().absolute().left(this.compact ? 48 : 63).top(this.compact ? 64 : 96).w(3).h(3).bg(C.gold)
@@ -621,6 +709,7 @@ export default class Flotilla extends View {
       .children(drones)
       .children(escorts)
       .children(this.fx.map((p) => particle(p, this.fxGo)))
-      .children(ships);
+      .children(ships)
+      .children(this.sky ? this.sky.front.map((p) => particle(p, this.sky.go)) : []);
   }
 }

@@ -74,7 +74,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   The mod reads each Claude agent's file once when it appears, even when idle.
 - **working**: patrols: every 2.6 s it tries up to 36 random spots in its zone (default from 30% of
   the width to the right edge, at most width - 90 px), rejecting bounds that overlap another ship,
-  badge or label, then glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s;
+  badge or label, then glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s.
+  A ship that just started working (from the dock, blocked or refuelling) picks its first spot in the
+  same render, without waiting for the tick, and flies that first leg in 1.5 s ease-in-out;
   engine flickers (frames swapped by an opacity loop past 0..1, 180-260 ms).
 - **blocked**: holds at about 22% of the width in one of three rows, never so low that its two
   label lines leave the strip; flame on;
@@ -127,6 +129,34 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   - three failed tools in a row: smoke (red and plum, 5 px) left behind, rising 14 px;
   - subagents: up to 4 escorts (4 px, in the agent's color; gold for other apps) flying to the ship's spots with longer transitions
     (TICK + 350 + 250 per escort), so they trail behind it.
+- **Sky events** (`sky.js`) on the local quarter hour, whether or not anyone works:
+  - :00, a burning comet crossing the strip in 6.5 s, from beyond the right edge down to behind the
+    home planet, behind rocks and ships. Its tail is a ship's engine flame drawn long: five rows of
+    3 px cells, up to 40 cells, white core in a cooler rim, then cream, gold, orange, red and plum
+    smoke, two ragged frames swapped by an opacity `loop` every 200 ms like the engines. The tail
+    steps up along the path (elements can't be rotated). The whole comet is one element moved by a
+    linear `transition`. As it comes in the sky flashes (a cream veil, 0.16 to 0 in 1.4 s, under
+    everything); it drops a spark every 240 ms that drifts back and down and goes out. 60 embers
+    (gold, white, orange, cream; every third a 9 px cross like the sparkling stars, the rest 6 px
+    squares), scattered up to 8 px around its path, flicker like coals (an opacity `loop`, 300-800
+    ms each), barely drift apart in any direction (no falling), and dim gradually: each starts going
+    out 0.2-0.6 s after it is born and is gone 1.4-2.4 s later, so the trail behind the comet fades
+    from its oldest end, and the last embers are gone about 2.5 s after the comet. Each is three nested elements: one to show up, one to go out, one to
+    flicker, since an element has a single opacity.
+  - The fleet reacts: working ships lean toward the comet (re-rendered every 450 ms while it flies,
+    the lean steps as usual), ships holding still to mine or test fire their beams at where its head
+    will be when the beam lands (while it is ahead of them and on screen), with a white flash and
+    sparks; idle and done ships blink a gold light at the nose three times.
+  - :15 and :45, a shooting star: a long, shallow streak (520-720 px in 2.4 s), 22 pixels 12 ms
+    apart on the line (white head, cream then gold tail), going out over the last 30% of its way.
+  - :30, a small meteor shower: 4-6 shorter, steeper streaks (180-320 px, 0.9-1.2 s, 12 pixels)
+    from the same side, spread across the strip and leaving about 0.5 s apart, about 3.5 s in all.
+  - Shooting stars and the shower fly behind the planet, rocks and ships, like the comet.
+  - One timer waits for the next quarter. A timer that fires more than a minute late (the machine
+    slept) skips that event.
+- **Sky demo**: layout props `{"demo": "sky"}` show a miner, a tester, a thinker and two docked
+  ships, with a comet 1.5 s after load and then a shooting star, a shower and a comet in turn
+  every 12 s.
 - **FX demo**: layout props `{"demo": "fx"}` show eight working ships, one per activity (plus
   escorts, a failed test and a smoking ship), to look at the effects.
 - **Demo**: layout props `{"demo": true}` (and `"lang": "en"` to skip the system language) on the strip block replace the agents with a fixed
@@ -138,7 +168,8 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   heights. The background band covers window widths beyond 2700 px.
 - **Calm**: `{"calm": true}` on the flotilla block reduces the animated stars from 46 to 12 and
   makes stars, rocks, docked ships, badges, flames and drones static. Working ships still patrol
-  and emit effects so their state remains visible.
+  and emit effects so their state remains visible. Of the sky events only the comet stays, with a
+  still tail, no flash, no sparks and no reaction from the fleet.
 
 ## Built from
 
@@ -152,7 +183,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   and the window background). Uses `agents()`, `theme()`, `run("agent.focus")`,
   `readTextFile`, `home()`, `exec("sh")` once for the language, `checking()`. Animation is all
   native: `loop` (opacity, top, left), `transition` (left, top), `.tooltip`, `.on_size_change`.
-  Timers: one 2.6 s retarget timer while any agent works, one 1 s poll while a Claude agent works.
+  Timers: one 2.6 s retarget timer while any agent works, one 1 s poll while a Claude agent works,
+  one waiting for the next quarter hour, and a 450 ms re-render while the comet flies.
+  `sky.js` builds the sky events, `fx.js` the per-tick effects.
 - `mods/pixel-flotilla-spaces/`: the shipped `spaces` mod with only its avatar `MARK` palette
   changed to the theme colors and a `checking()` guard before machine polling and timers. Its stock
   Git queries, folder watches, machine management and `hc` behavior are unchanged.
@@ -175,6 +208,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - Don't hang effects on the hull: anything that is a child of the ship's element rides along with
   it and looks glued on. Emit particles into the strip instead (`fx.js`).
 - Effects cost one extra render per tick (the GO step), only while someone works.
+- Pieces moved by a `transition` must start off screen or start invisible (0x0, grown at their
+  delay): they are drawn at their start state from the moment they mount.
+- The mod's JS runtime has the local time zone (`getTimezoneOffset`), so "on the hour" is local.
 - Only Claude Code has the activity hook; other agents show their status only.
 - Every running animation keeps the window redrawing; the default strip is never fully idle while
   it shows. Calm mode stops the decorative loops.
@@ -193,3 +229,6 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - A Claude ship is orange whatever hull it drew; a Kimi ship is white with black stripes.
 - With the hook registered, a Claude ship's label changes to "mining" during a Bash command.
 - Stars in the strip blink out of step.
+- With `{"demo": "sky"}`, a comet with a flickering flame tail crosses about 1.5 s after load, the
+  sky flashes, the miner and tester shoot at it and the docked ships blink; 12 s later a shooting
+  star crosses a good part of the strip, and 12 s after that a few meteors fall one after another.
