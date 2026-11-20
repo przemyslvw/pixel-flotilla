@@ -318,42 +318,91 @@ PLANET_FRAMES = 48  # one turn a day, a frame every 30 minutes; time.js FRAMES m
 CITY = (0xF2, 0xC8, 0x6A, 255)  # warm city lights on the night side
 
 
+# The real Earth: land from tools/earth-land.png (Natural Earth, tools/gen_earth_map.py), biomes
+# from rough regions as ellipses (lat, lon, half height, half width in degrees), noise on the edges.
+LAND_MAP = Path(__file__).with_name("earth-land.png")
+DESERTS = [(23, 10, 9, 26), (25, 45, 8, 13), (30, 62, 5, 10), (27, 71, 3, 4), (41, 95, 5, 22),
+           (-25, 133, 7, 14), (-24, 19, 5, 6), (31, -111, 5, 6), (-24, -69, 6, 2)]
+FORESTS = [(-5, -62, 10, 14), (0, 22, 6, 10), (2, 112, 12, 16), (-5, 140, 4, 8), (60, 100, 8, 60),
+           (58, 30, 6, 25), (55, -105, 8, 30), (38, -82, 7, 10), (25, 108, 6, 10), (-20, -45, 6, 6)]
+GREENLAND = (72, -41, 13, 22)
+CITIES = [  # big metros (lat, lon), lit on the night side
+    (35.7, 139.7), (34.7, 135.5), (37.6, 127.0), (39.9, 116.4), (31.2, 121.5), (23.1, 113.3),
+    (29.6, 106.5), (30.7, 104.1), (30.6, 114.3), (34.3, 108.9), (25.0, 121.5), (14.6, 121.0),
+    (13.8, 100.5), (-6.2, 106.8), (-7.3, 112.7), (1.4, 103.8), (10.8, 106.7), (21.0, 105.8),
+    (23.8, 90.4), (22.6, 88.4), (28.6, 77.2), (19.1, 72.9), (13.0, 77.6), (17.4, 78.5),
+    (24.9, 67.0), (31.5, 74.3), (35.7, 51.4), (41.0, 29.0), (39.9, 32.9), (55.8, 37.6),
+    (59.9, 30.3), (51.5, -0.1), (48.9, 2.4), (40.4, -3.7), (41.9, 12.5), (45.5, 9.2),
+    (52.5, 13.4), (52.2, 21.0), (50.1, 19.9), (50.5, 30.5), (48.2, 16.4), (50.9, 4.4),
+    (53.5, 10.0), (44.4, 26.1), (30.0, 31.2), (6.5, 3.4), (-4.3, 15.3), (-26.2, 28.0),
+    (-1.3, 36.8), (9.0, 38.7), (24.7, 46.7), (25.2, 55.3), (33.3, 44.4), (40.7, -74.0),
+    (34.1, -118.2), (41.9, -87.6), (29.8, -95.4), (43.7, -79.4), (19.4, -99.1), (25.8, -80.2),
+    (37.8, -122.4), (47.6, -122.3), (33.7, -84.4), (38.9, -77.0), (32.8, -96.8), (45.5, -73.6),
+    (-23.6, -46.6), (-22.9, -43.2), (-34.6, -58.4), (-12.1, -77.0), (4.7, -74.1), (-33.5, -70.7),
+    (10.5, -66.9), (-33.9, 151.2), (-37.8, 145.0), (-31.9, 115.9), (-27.5, 153.0), (-36.9, 174.8),
+]
+# Where the map's longitude 0 sits: frame k shows the Earth at UTC k/PLANET_FRAMES of a day, with the
+# noon meridian (180 - 360 * day) under the sun, which is SUN_LON degrees right of the disc's centre.
+SUN_LON = 51  # atan2(SUN x, SUN z)
+LON0 = 180 - SUN_LON
+
+
 def _surface():
     """The home planet's surface as a function of a point on the unit sphere (x right, y down,
     z toward the viewer before turning) -> (material, cloud), plus its city lights as unit
-    vectors on land. Materials: sea, shallow (near a coast), land, forest, sand, ice."""
-    big, fine, wet, cl, wisp = (_noise3(1304, 14), _noise3(1309, 5), _noise3(77, 9),
-                                _noise3(112, 7), _noise3(518, 3))
+    vectors. Materials: sea, shallow (near a coast), land, forest, sand, ice."""
+    from PIL import ImageFilter
+
+    land = Image.open(LAND_MAP).convert("L")
+    near = land.filter(ImageFilter.GaussianBlur(2.5))  # coasts' shallow water
+    lw, lh = land.size
+    lpx, npx = land.load(), near.load()
+    fine, edge, cl, wisp = _noise3(1309, 5), _noise3(77, 3), _noise3(112, 7), _noise3(518, 3)
     r = 40
 
-    def height(p):
-        x, y, z = (c * r for c in p)
-        return big(x, y, z) * 0.75 + fine(x, y, z) * 0.25
+    def bilinear(px, lat, lon):
+        fx, fy = (lon + 180) % 360 * lw / 360 - 0.5, (90 - lat) * lh / 180 - 0.5
+        i, j = math.floor(fx), math.floor(fy)
+        tx, ty = fx - i, fy - j
+        out = 0.0
+        for di, wx in ((0, 1 - tx), (1, tx)):
+            for dj, wy in ((0, 1 - ty), (1, ty)):
+                out += px[(i + di) % lw, min(max(j + dj, 0), lh - 1)] * wx * wy
+        return out / 255
+
+    def inside(regions, lat, lon, wobble):
+        for la, lo, hla, hlo in regions:
+            dlon = (lon - lo + 180) % 360 - 180
+            if (dlon / hlo) ** 2 + ((lat - la) / hla) ** 2 < 1 + wobble:
+                return True
+        return False
 
     def at(p):
         x, y, z = (c * r for c in p)
-        hgt = height(p)
-        lat = abs(p[1])
-        cap = 0.84 + (fine(x * 1.7, y, z * 1.7) - 0.5) * 0.16  # a ragged polar edge
-        if lat > cap:
-            mat = "ice"
-        elif hgt > 0.55:
-            dry = wet(x, y, z) + (0.18 if 0.15 < lat < 0.45 else -0.12)  # deserts in the dry belts
-            mat = "sand" if dry > 0.68 else "forest" if fine(x * 1.3, y * 1.3, z * 1.3) > 0.58 else "land"
+        lat = math.degrees(math.asin(max(-1.0, min(1.0, -p[1]))))
+        lon = (math.degrees(math.atan2(p[0], p[2])) + LON0 + 180) % 360 - 180
+        wob = (edge(x, y, z) - 0.5) * 0.9 + (fine(x * 2, y * 2, z * 2) - 0.5) * 0.5  # ragged region edges
+        ground = bilinear(lpx, lat, lon) + (fine(x, y, z) - 0.5) * 0.25
+        if ground > 0.5:
+            if lat < -60 or lat > 80 or inside([GREENLAND], lat, lon, wob):
+                mat = "ice"
+            elif inside(DESERTS, lat, lon, wob):
+                mat = "sand"
+            elif inside(FORESTS, lat, lon, wob):
+                mat = "forest"
+            else:
+                mat = "land"
+        elif lat > 79 + wob * 6 or lat < -68 + wob * 4:
+            mat = "ice"  # sea ice
         else:
-            mat = "shallow" if hgt > 0.5 else "sea"
+            mat = "shallow" if bilinear(npx, lat, lon) > 0.22 else "sea"
         c = cl(x * 0.7, y * 1.8, z * 0.7) * 0.8 + wisp(x, y * 1.5, z) * 0.2  # streaky bands, ragged edges
-        return mat, c > 0.7
+        return mat, c > 0.72
 
-    rnd = random.Random(4417)
     cities = []
-    while len(cities) < 120:
-        lat = math.asin(rnd.uniform(-0.75, 0.75))
-        lon = rnd.uniform(0, 2 * math.pi)
-        p = (math.cos(lat) * math.sin(lon), math.sin(lat), math.cos(lat) * math.cos(lon))
-        mat, cloud = at(p)
-        if mat in ("land", "forest") and not cloud:
-            cities.append(p)
+    for la, lo in CITIES:
+        lat, lon = math.radians(la), math.radians(lo - LON0)
+        cities.append((math.cos(lat) * math.sin(lon), -math.sin(lat), math.cos(lat) * math.cos(lon)))
     return at, cities
 
 
@@ -426,7 +475,7 @@ def station(turn=0.0, surface=None):
                 px[x, y] = EARTH["dusk"] if mat in ("sea", "shallow", "cloud", "ice") else EARTH["night"][mat]
             else:
                 px[x, y] = EARTH["night"][mat]
-                if mat in ("land", "forest"):
+                if mat in ("land", "forest", "sand"):
                     night.add((x, y))
             # a bright inner rim where the limb faces the sun
             if math.hypot(dx, dy) > r - 1.1 and light > 0.3:

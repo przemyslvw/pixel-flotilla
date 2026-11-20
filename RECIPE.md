@@ -55,13 +55,18 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
     so only its right slice shows (to about x 130), clipped top and bottom; lit by a 3D sun from
     the upper right and a little toward the viewer, every material in three tones (highlight,
     base, shade) with a narrow ordered dither between them: seas around the theme blue
-    `#8c9bc4` with lighter shallows along the coasts, land around the theme green `#a9b56e` with
-    darker forests and sandy deserts in the dry belts, ragged cream polar caps, streaky clouds
+    `#8c9bc4` with lighter shallows along the coasts, land around the theme green `#a9b56e`:
+    the real continents (a 360x180 land mask from Natural Earth 1:110m, sampled bilinearly with
+    a little noise on the coasts), sandy deserts (Sahara, Arabia, Gobi, Australia, Kalahari,
+    the US southwest, Atacama) and darker forests (Amazon, Congo, Southeast Asia, the taiga,
+    the eastern US) as rough ellipses with ragged edges, cream ice on Antarctica, Greenland
+    and the polar seas, streaky clouds
     that cast a one-pixel shadow down-left; a thin plum dusk line (`#7a6280`) on the terminator,
-    a dark night side (lower left) with warm city lights (`#f2c86a`) on the land, and a light-blue
+    a dark night side (lower left) with warm lights (`#f2c86a`) at about 80 real big cities, and a light-blue
     atmosphere two pixels wide on the lit limb with a brighter inner rim; a 3 px gold light at
-    left 63, top 96 pulsing every 1.6 s. It turns once a local day: 48 frames, one per 30 min,
-    the surface moving left to right under a fixed sun, the same face at the same hour;
+    left 63, top 96 pulsing every 1.6 s. It turns with the real Earth: 48 frames, one per 30 min
+    of the UTC day, the surface moving left to right under a fixed sun, the meridian where it is
+    noon now under the sun (51 degrees right of the disc's centre);
   - a moon (27x27, `moon/moon-0..7.png`: a 7 px disc with a dark plum outline, cream lit side,
     plum dark side) in its real phase, 8 frames from the mean synodic month (29.530588853 days)
     counted from the new moon of 2000-01-06 18:14 UTC, lit as seen from the northern hemisphere.
@@ -252,8 +257,8 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - Pieces moved by a `transition` must start off screen or start invisible (0x0, grown at their
   delay): they are drawn at their start state from the moment they mount.
 - The mod's JS runtime has the local time zone (`getTimezoneOffset`), so "on the hour" is local.
-- Everything follows the local wall clock, so at a daylight-saving change the planet, the moon
-  and the far planet jump an hour forward in spring and step an hour back in autumn: the same
+- The planet follows UTC, so it never jumps. Everything else follows the local wall clock, so
+  at a daylight-saving change the moon and the far planet jump an hour forward in spring and step an hour back in autumn: the same
   hour always shows the same sky. Calm keeps them still between the minute clock checks (they
   step, never glide).
 - The moon's phase uses the mean month, so it can be off by up to about half a day from the real
@@ -264,9 +269,12 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - Don't name a field like a method: the view already has `place()` (it moves ships), and a
   `this.place = {...}` hid it and crashed every render with a working ship. `herdr-app check`
   doesn't catch it, it doesn't render ships; look at the window with an agent working.
-- The planet's 48 frames must be sampled from one fixed surface: `gen_sprites.py` uses hashed 3D
-  noise on the sphere, so the lookup order does not matter. `PLANET_FRAMES` there and `FRAMES` in
-  `time.js` must match.
+- The planet's 48 frames must be sampled from one fixed surface: `gen_sprites.py` reads the land
+  mask and uses hashed 3D noise on the sphere, so the lookup order does not matter. `PLANET_FRAMES`
+  there and `FRAMES` in `time.js` must match, and `LON0` there assumes frame k is UTC k/48 of a day.
+- At 40 px radius small islands (Japan, the UK, New Zealand) are a few pixels or drop out under
+  the coast noise; the strip shows only the planet's right slice, so a given continent is in view
+  for a few hours around its noon.
 - Only Claude Code has the activity hook; other agents show their status only.
 - A Kimi child's ship always says working: Herdr has no status for it, only whether its terminal
   is live. Each run is a new terminal, so it draws a new hull every time.
@@ -296,8 +304,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   stays drawn through every frame change.
 - Sunrise and sunset by the sun's altitude match the almanac to a few minutes (Warsaw,
   21 June: about 04:15 and 21:02 local).
-- At a given local hour the planet shows the same frame (`Math.floor(day share * 48)`), and the
-  moon's phase matches a calendar to within a day.
+- At a given UTC hour the planet shows the same frame (`Math.floor(UTC day share * 48)`), with
+  the continent where it is noon under the sun, and the moon's phase matches a calendar to
+  within a day.
 - With `{"demo": "sky"}`, a comet with a flickering flame tail crosses about 1.5 s after load, the
   sky flashes, the miner and tester shoot at it and the docked ships blink; 12 s later a shooting
   star crosses a good part of the strip, and 12 s after that a few meteors fall one after another.
