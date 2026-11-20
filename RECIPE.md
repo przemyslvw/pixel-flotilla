@@ -48,6 +48,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
     the agent; agents without their own color get `<agent> · <space>`), and with the hook the
     activity in gold on a second line below; the focused agent's label is gold, others dim.
     Working ships roam y 4-44 so both lines stay inside the strip and avoid other ships' labels.
+  - on the local quarter hour, behind the planet, rocks and ships: on the hour a burning comet
+    with a flickering flame tail, a sky flash, sparks and embers that dim behind it; at :15 and
+    :45 a long shooting star; at :30 a small meteor shower (details under How it behaves).
 - **Ships** (pixel scale 3, facing the way they last moved): cruiser 54x27 (hull and stripes in
   the agent's color, plum bridge), interceptor 48x21 (dart), shuttle 36x15,
   frigate 57x27 (twin booms on a spine), hauler 57x21 (cargo pods above and below), manta 51x27
