@@ -19,8 +19,9 @@ little ship.
   Blocked (waiting for you): it stops and a red `!` blinks over it. Done: it flies back to the
   home planet with a gold check. Idle: it rests at the dock. Click a ship to show its agent.
 - **The sky lives.** Stars blink at random, asteroids drift, city lights blink on the home planet's night side.
-- **The home planet keeps the day.** It turns once a day by your local clock, so the same
-  continents face you at the same hour, and a small moon in its real phase crosses in front of
+- **The home planet keeps the day.** It is the real Earth (Natural Earth coastlines, deserts,
+  rainforests, taiga, ice, big cities lit at night) and turns with the real one: the side where
+  it is noon right now faces the sun, wherever you are. A small moon in its real phase crosses in front of
   it for about half the day before it sets behind the planet. A dim ringed planet crosses the
   strip once a day, right to left: at the right edge at midnight, in the middle at noon.
   The sky follows the real sun: it glows rose at sunrise and orange at sunset and darkens at
@@ -113,7 +114,8 @@ python3 -I tools/gen_sprites.py mods/pixel-flotilla/art
 
 Both need Pillow. Ships, flames, badges, the home planet (48 frames of one turn), the moon's
 8 phases, the far ringed planet and the asteroids are drawn in `tools/gen_sprites.py` on small
-grids, upscaled x3.
+grids, upscaled x3. The planet's land comes from `tools/earth-land.png`, a 360x180 mask baked
+from Natural Earth's public-domain 1:110m land polygons by `tools/gen_earth_map.py`.
 
 ## License
 

@@ -34,11 +34,13 @@ layouts/Pixel-Flotilla*.json + .png  layouty (zwykły i Compact) oraz miniatury 
 themes/Pixel-Flotilla.json           motyw terminala
 mods/pixel-flotilla/                 mod pasa ze statkami; art/ = sprite'y i tło okna (bg.png);
                                      fx.js = efekty statków, sky.js = eventy nieba co kwadrans,
-                                     time.js = obrót planety, księżyc z fazą, odległa planeta i odcień nieba wg zegara
+                                     time.js = obrót Ziemi wg UTC, księżyc z fazą, odległa planeta i odcień nieba wg zegara
 mods/pixel-flotilla-spaces/          klon spaces z avatarami w kolorach motywu
 integrations/claude-code/            hook aktywności Claude (async); dowiązany z ~/.claude/hooks/,
                                      zapisuje ~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json
-tools/                               gen_bg.py, gen_sprites.py (Pillow), install.sh
+tools/                               gen_bg.py, gen_sprites.py (Pillow), install.sh;
+                                     earth-land.png = maska lądów Ziemi (Natural Earth 1:110m),
+                                     wypalana przez gen_earth_map.py z GeoJSON
 README.md, RECIPE.md, preview.png    opis dla ludzi, brief dla agentów, zrzut do galerii
 ```
 

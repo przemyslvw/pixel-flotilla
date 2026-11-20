@@ -1,10 +1,10 @@
-// pixel-flotilla time of day: the home planet turns once a day and a moon in its real phase
-// orbits it, both from the local clock.
+// pixel-flotilla time of day: the home planet turns once a day with the real Earth (UTC) and
+// a moon in its real phase orbits it (local clock).
 //
 // The planet: art/station/station-NN.png, FRAMES frames of one turn (tools/gen_sprites.py
-// PLANET_FRAMES), picked by the local time of day: at the same hour it always shows the same face.
-// The sun stays put (upper right), the surface moves left to right under it, cities light up
-// on the night side.
+// PLANET_FRAMES) of the real Earth, picked by the UTC time of day: the meridian where it is noon
+// now is the one under the sun. The sun stays put (upper right), the surface moves left to right
+// under it, big cities light up on the night side.
 // The moon: art/moon/moon-N.png, 8 phases from the mean synodic month counted from a known new
 // moon (good to about half a day, plenty for 8 frames). It rides a tilted ellipse over the
 // visible slice of the planet: it comes in from the strip's left edge in front of the planet,
@@ -43,18 +43,20 @@ const NIGHT = { color: "#120a10", max: 0.4 };
 const local = (t) => t - new Date(t).getTimezoneOffset() * 60_000;
 const wrap = (v, m) => ((v % m) + m) % m; // a modulo that stays positive, also for a clock set back
 
-// The clock at real time `t`: { t, day: share of the local day 0..1, age: moon's age in days }.
+// The clock at real time `t`: { t, day: share of the local day 0..1, utc: share of the UTC day,
+// age: moon's age in days }.
 export function clock(t = Date.now()) {
   const day = wrap(local(t), DAY) / DAY;
+  const utc = wrap(t, DAY) / DAY;
   const age = wrap((t - NEW_MOON) / DAY, SYNODIC);
-  return { t, day, age };
+  return { t, day, utc, age };
 }
 
 // A clock that runs fast from where the real one stands at `start`; its `t` runs a day per DEMO_DAY.
 export function demoClock(start, t = Date.now()) {
   const base = clock(start);
   const days = (t - start) / DEMO_DAY;
-  return { t: start + days * DAY, day: wrap(base.day + days, 1), age: wrap(base.age + (days * SYNODIC) / DEMO_MONTH, SYNODIC) };
+  return { t: start + days * DAY, day: wrap(base.day + days, 1), utc: wrap(base.utc + days, 1), age: wrap(base.age + (days * SYNODIC) / DEMO_MONTH, SYNODIC) };
 }
 
 const RAD = Math.PI / 180;
@@ -87,7 +89,7 @@ export function tint(s) {
 }
 export const NIGHT_COLOR = NIGHT.color;
 
-export const planetFrame = (c) => wrap(Math.floor(c.day * FRAMES), FRAMES);
+export const planetFrame = (c) => wrap(Math.floor(c.utc * FRAMES), FRAMES);
 export const moonPhase = (c) => wrap(Math.round((c.age / SYNODIC) * 8), 8);
 
 // The moon's top left in the strip and whether it is on the near side (drawn over the planet).
