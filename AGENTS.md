@@ -33,7 +33,8 @@ topic `herdr-layout`), w formacie galerii:
 layouts/Pixel-Flotilla*.json + .png  layouty (zwykły i Compact) oraz miniatury w ustawieniach
 themes/Pixel-Flotilla.json           motyw terminala
 mods/pixel-flotilla/                 mod pasa ze statkami; art/ = sprite'y i tło okna (bg.png);
-                                     fx.js = efekty statków, sky.js = eventy nieba co kwadrans
+                                     fx.js = efekty statków, sky.js = eventy nieba co kwadrans,
+                                     time.js = obrót planety, księżyc z fazą, odległa planeta i odcień nieba wg zegara
 mods/pixel-flotilla-spaces/          klon spaces z avatarami w kolorach motywu
 integrations/claude-code/            hook aktywności Claude (async); dowiązany z ~/.claude/hooks/,
                                      zapisuje ~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json

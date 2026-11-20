@@ -19,6 +19,13 @@ little ship.
   Blocked (waiting for you): it stops and a red `!` blinks over it. Done: it flies back to the
   home planet with a gold check. Idle: it rests at the dock. Click a ship to show its agent.
 - **The sky lives.** Stars blink at random, asteroids drift, city lights blink on the home planet's night side.
+- **The home planet keeps the day.** It turns once a day by your local clock, so the same
+  continents face you at the same hour, and a small moon in its real phase crosses in front of
+  it for about half the day before it sets behind the planet. A dim ringed planet crosses the
+  strip once a day, right to left: at the right edge at midnight, in the middle at noon.
+  The sky follows the real sun: it glows rose at sunrise and orange at sunset and darkens at
+  night (reckoned for central Poland; set `"lat"` and `"lon"` in the flotilla block's `props`
+  for your place).
 - **The sky keeps time.** On the hour a burning comet crosses the strip with a long flickering
   flame for a tail and leaves flickering embers that dim behind it: the sky flashes, working ships
   turn to it, miners and testers shoot at it and docked ships blink. At a quarter past and a
@@ -62,7 +69,10 @@ To stop decorative motion (twinkling, bobbing and blinking), add `"calm": true` 
 flotilla block's `props` in either layout. Working ships still move to show their status, and
 only the hourly comet still crosses, quietly.
 
-To see the sky events without waiting for the clock, set the props to `{"demo": "sky"}`.
+To see the sky events without waiting for the clock, set the props to `{"demo": "sky"}`;
+to watch a day go by in 20 seconds (the planet turning, the moon crossing and changing phase,
+the ringed planet drifting across, the sky going from night to dawn, day and dusk),
+`{"demo": "time"}`.
 
 ### Activity hook (optional, Claude Code)
 
@@ -87,6 +97,9 @@ second while a Claude Code agent works.
 
 - The activity files above, if the hook is installed.
 - Once per start, `sh` to read your system language.
+- The local clock, for the quarter-hour sky events (one timer waiting for the next quarter) and
+  for the planet's turn, the moon, the far planet and the sky's tint (checked once a minute,
+  offline: the moon's phase and the sun's altitude are computed).
 - The themed Spaces clone retains the stock behavior: read-only Git queries in space folders,
   folder watches, and `hc` machine discovery/management through Herdr.
 - No direct network calls; remote machines use Herdr's existing connections.
@@ -98,8 +111,9 @@ python3 -I tools/gen_bg.py mods/pixel-flotilla/art/bg.png
 python3 -I tools/gen_sprites.py mods/pixel-flotilla/art
 ```
 
-Both need Pillow. Ships, flames, badges, the home planet and the asteroids are small character grids
-in `tools/gen_sprites.py`, upscaled x3.
+Both need Pillow. Ships, flames, badges, the home planet (48 frames of one turn), the moon's
+8 phases, the far ringed planet and the asteroids are drawn in `tools/gen_sprites.py` on small
+grids, upscaled x3.
 
 ## License
 
