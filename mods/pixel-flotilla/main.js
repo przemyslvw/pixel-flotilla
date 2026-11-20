@@ -7,6 +7,9 @@
 // The draw is saved with setShared, so it survives mod reloads and Herdr restarts.
 // working: patrols; blocked: holds with a red "!"; done: at the home planet with a gold check;
 // idle: docked. Click a ship to show its agent.
+// Kimi started by another agent with `hc run` (a child terminal named kimi-* or running kimi) reports
+// no status, so it isn't in agents(): it gets a Kimi ship that patrols while its terminal lives;
+// a click peeks at its terminal.
 // Claude Code agents with the pixel-flotilla hook (integrations/claude-code in the repo) act out
 // what they do: think, scan (read), build (edit), run (bash), test, web, compact; plus subagent escorts.
 // The effects live in the strip, not on the hull: see fx.js.
@@ -24,7 +27,7 @@ import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { emit, particle, GO } from "./fx.js";
 import { COMET, untilQuarter, due, comet, shootingStar, shower, blinks, veil, ember } from "./sky.js";
 import { clock, demoClock, timeState, sameTime, MOON, FAR, PLACE, NIGHT_COLOR } from "./time.js";
-import { agents, run, theme, checking, readTextFile, home, exec, props, shared, setShared } from "herdr";
+import { agents, terminals, run, theme, checking, readTextFile, home, exec, props, shared, setShared } from "herdr";
 
 const ART = "mods/pixel-flotilla/art";
 const H = 108; // the default strip's height, matches the layout block and band.png
@@ -132,6 +135,23 @@ const frameA = (el, period) => el.loop("opacity", { from: -6, to: 7, period, eas
 const frameB = (el, period) => el.loop("opacity", { from: 7, to: -6, period, easing: "linear" });
 
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+// A child terminal running Kimi: named kimi-* (the kimi-sprawdz skill) or with kimi as a command in argv.
+const KIMI_CMD = /(^|[\s/;&|(])kimi(\s|$)/;
+const isKimi = (t) => /^kimi-/.test(t.name ?? "") || (t.argv ?? []).some((s) => KIMI_CMD.test(String(s)));
+
+// Kimi children of agents, as agents: always working while live (they report no status of their own).
+function kimiKids(list) {
+  const known = new Set(list.map((a) => a.address));
+  const kids = [];
+  for (const t of terminals()) {
+    if (t.state !== "live" || !t.parent || known.has(t.address) || !isKimi(t)) continue;
+    const parent = list.find((a) => a.address === t.parent);
+    kids.push({ address: t.address, app: "kimi-code", status: "working", kid: true, focused: false,
+      space_name: parent?.space_name ?? "kimi", tab_name: parent?.tab_name ?? "", title: t.name || "kimi" });
+  }
+  return kids;
+}
 
 export default class Flotilla extends View {
   init(_props, cx) {
@@ -558,9 +578,11 @@ export default class Flotilla extends View {
     return [DOCK_X + slot * DOCK_PITCH, DOCK_ROWS[slot % 2] - Math.round(h / 2)];
   }
 
-  // The agents to show: Herdr's, or the demo fleet.
+  // The agents to show: Herdr's plus their Kimi children, or the demo fleet.
   list() {
-    return this.demo ? (this.demoSky ? DEMO_SKY : this.demoFx ? DEMO_FX : DEMO) : agents();
+    if (this.demo) return this.demoSky ? DEMO_SKY : this.demoFx ? DEMO_FX : DEMO;
+    const list = agents();
+    return [...list, ...kimiKids(list)];
   }
 
   // Whose ship it is: the Claude session when the hook told us, else the terminal.
@@ -692,7 +714,7 @@ export default class Flotilla extends View {
       .transition("left", fly)
       .transition("top", fly)
       .tooltip(`${a.space_name} / ${a.tab_name}: ${a.title || a.app || ""} (${a.status}${what ? `, ${what}` : ""})`)
-      .on_click(() => { if (!this.demo) run("agent.focus", { terminal: a.address }); })
+      .on_click(() => { if (!this.demo) run(a.kid ? "terminal.peek" : "agent.focus", { terminal: a.address }); })
       .child(body).child(label);
   }
 

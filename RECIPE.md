@@ -122,6 +122,10 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   not above it. Compacting ships take the next dock slots after idle and done ones. Compact keeps
   one row at top 26.
 - **Click** a ship: `agent.focus {terminal}`. Hover: tooltip `space / tab: title (status)`.
+- **Kimi children**: Kimi started by an agent with `hc run` (a live terminal in `terminals()` with a
+  `parent`, named `kimi-*` or with `kimi` as a command in its argv) reports no status, so it isn't in
+  `agents()`. It still gets a Kimi-colored ship labeled with its parent's space that patrols as
+  `working` while the terminal lives and leaves when it ends; a click runs `terminal.peek {terminal}`.
 - **With the Claude Code hook**, while Herdr says a Claude agent is working, its activity file
   (`~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json`, polled every 1 s, ignored when older
   than 15 min) picks the label and the zone: think and web from 18%, scan from 22% (both to the right edge), run (any Bash)
@@ -215,7 +219,7 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   before `status`. `Pixel-Flotilla-Compact.json` uses 78 px and the compact prop. Previews beside both.
 - `themes/Pixel-Flotilla.json`: the terminal theme.
 - `mods/pixel-flotilla/main.js` (one `View`), `mod.json` (`place: "none"`), `art/` (PNG sprites
-  and the window background). Uses `agents()`, `theme()`, `run("agent.focus")`,
+  and the window background). Uses `agents()`, `terminals()`, `theme()`, `run("agent.focus")`, `run("terminal.peek")`,
   `readTextFile`, `home()`, `exec("sh")` once for the language, `checking()`. Animation is all
   native: `loop` (opacity, top, left), `transition` (left, top), `.tooltip`, `.on_size_change`.
   Timers: one 2.6 s retarget timer while any agent works, one 1 s poll while a Claude agent works,
@@ -264,6 +268,8 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   noise on the sphere, so the lookup order does not matter. `PLANET_FRAMES` there and `FRAMES` in
   `time.js` must match.
 - Only Claude Code has the activity hook; other agents show their status only.
+- A Kimi child's ship always says working: Herdr has no status for it, only whether its terminal
+  is live. Each run is a new terminal, so it draws a new hull every time.
 - Every running animation keeps the window redrawing; the default strip is never fully idle while
   it shows. Calm mode stops the decorative loops.
 
@@ -279,6 +285,8 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - With `calm: true`, stars, rocks and resting ships stay still.
 - Two agents never share a hull while fewer than nine agents run.
 - A Claude ship is orange whatever hull it drew; a Kimi ship is white with black stripes.
+- `hc run --name kimi-test -- kimi -p ...` started from an agent's terminal adds a patrolling Kimi
+  ship until the run ends.
 - With the hook registered, a Claude ship's label changes to "mining" during a Bash command.
 - Stars in the strip blink out of step.
 - With `{"demo": "time"}`, the home planet's continents slide left to right and a moon with a
