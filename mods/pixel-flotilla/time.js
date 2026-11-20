@@ -41,11 +41,12 @@ const GLOW = { dawn: "#d97a6c", dusk: "#e08a4e", max: 0.34 }; // sky.js's red an
 const NIGHT = { color: "#120a10", max: 0.4 };
 
 const local = (t) => t - new Date(t).getTimezoneOffset() * 60_000;
+const wrap = (v, m) => ((v % m) + m) % m; // a modulo that stays positive, also for a clock set back
 
 // The clock at real time `t`: { t, day: share of the local day 0..1, age: moon's age in days }.
 export function clock(t = Date.now()) {
-  const day = (((local(t) % DAY) + DAY) % DAY) / DAY;
-  const age = ((((t - NEW_MOON) / DAY) % SYNODIC) + SYNODIC) % SYNODIC;
+  const day = wrap(local(t), DAY) / DAY;
+  const age = wrap((t - NEW_MOON) / DAY, SYNODIC);
   return { t, day, age };
 }
 
@@ -53,7 +54,7 @@ export function clock(t = Date.now()) {
 export function demoClock(start, t = Date.now()) {
   const base = clock(start);
   const days = (t - start) / DEMO_DAY;
-  return { t: start + days * DAY, day: (base.day + days) % 1, age: (base.age + (days * SYNODIC) / DEMO_MONTH) % SYNODIC };
+  return { t: start + days * DAY, day: wrap(base.day + days, 1), age: wrap(base.age + (days * SYNODIC) / DEMO_MONTH, SYNODIC) };
 }
 
 const RAD = Math.PI / 180;
@@ -86,8 +87,8 @@ export function tint(s) {
 }
 export const NIGHT_COLOR = NIGHT.color;
 
-export const planetFrame = (c) => Math.floor(c.day * FRAMES) % FRAMES;
-export const moonPhase = (c) => Math.round((c.age / SYNODIC) * 8) % 8;
+export const planetFrame = (c) => wrap(Math.floor(c.day * FRAMES), FRAMES);
+export const moonPhase = (c) => wrap(Math.round((c.age / SYNODIC) * 8), 8);
 
 // The moon's top left in the strip and whether it is on the near side (drawn over the planet).
 export function moonSpot(c, compact) {

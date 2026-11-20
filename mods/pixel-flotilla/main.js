@@ -42,6 +42,7 @@ const SKY_DEMO = 12_000; // props {"demo": "sky"}: an event this often: comet, s
 const FOLLOW = 450; // while the comet flies, re-render this often so the ships' lean follows it
 const CLOCK = 60_000; // how often the planet and the moon look at the clock (a render only on a change)
 const CLOCK_DEMO = 250; // props {"demo": "time"}
+const PREV_KEEP = 2000; // the planet's old frame stays under a new one this long, while the new one loads
 // Tilt: working ships lean toward where they fly, or where they shoot when mining and testing.
 // Frames come from tools/gen_sprites.py (TILTS, TILT_PAD): every 10 degrees up to 30, on a canvas
 // padded 18 px around the hull. A change of lean steps through the frames between, one per TURN ms.
@@ -185,15 +186,25 @@ export default class Flotilla extends View {
       this.skyWait(cx);
       cx.timer.every(this.demoTime ? CLOCK_DEMO : CLOCK, (cx) => {
         const t = this.timeNow();
-        if (this.setTime(t)) cx.notify();
+        if (this.setTime(t, cx)) cx.notify();
       });
     }
   }
 
   // Takes a new clock state; true when it changed and the strip needs a render.
-  setTime(t) {
+  // A new planet frame keeps the old one under it for PREV_KEEP ms, long enough to load.
+  setTime(t, cx) {
     if (sameTime(t, this.time)) return false;
-    if (t.frame !== this.time.frame) this.prevFrame = this.time.frame;
+    if (t.frame !== this.time.frame) {
+      this.prevFrame = this.time.frame;
+      this.prevDrop?.cancel();
+      this.prevDrop = cx.timer.after(PREV_KEEP, (cx) => {
+        this.prevDrop = null;
+        if (this.prevFrame === this.time.frame) return;
+        this.prevFrame = this.time.frame;
+        cx.notify();
+      });
+    }
     this.time = t;
     return true;
   }
@@ -222,7 +233,7 @@ export default class Flotilla extends View {
   farPlanet() {
     const m = this.time;
     const el = image(`${ART}/far-planet.png`).absolute().left(m.farX).top(m.farY).w(FAR.w).h(FAR.h);
-    if (!this.demoTime) return el;
+    if (!this.demoTime || this.calm) return el; // calm: no gliding, it steps with the clock
     const glide = { duration: CLOCK_DEMO, easing: "linear" };
     // a new id after midnight, so it jumps back to the right edge instead of gliding across
     return el.id(`far-${m.farX > this.size.width / 2 ? "a" : "b"}`).transition("left", glide).transition("top", glide);
@@ -232,7 +243,7 @@ export default class Flotilla extends View {
   moon() {
     const m = this.time;
     const el = image(`${ART}/moon/moon-${m.phase}.png`).absolute().left(m.x).top(m.y).w(MOON).h(MOON);
-    if (!this.demoTime) return el;
+    if (!this.demoTime || this.calm) return el; // calm: no gliding, it steps with the clock
     const glide = { duration: CLOCK_DEMO, easing: "linear" };
     return el.id(`moon-${m.front ? "front" : "back"}`).transition("left", glide).transition("top", glide);
   }
@@ -749,7 +760,7 @@ export default class Flotilla extends View {
     }
 
     return div().id("root").relative().size_full().overflow_hidden().bg("#2f1f28")
-      .on_size_change((size, cx) => { this.size = size; this.setTime(this.timeNow()); this.retarget(); cx.notify(); })
+      .on_size_change((size, cx) => { this.size = size; this.setTime(this.timeNow(), cx); this.retarget(); cx.notify(); })
       .child(image(`${ART}/band.png`).absolute().left(0).top(0).w(Math.max(2700, w)).h(H))
       .children(this.tint())
       .children(this.stars.map((st) => {

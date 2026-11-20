@@ -32,7 +32,7 @@ podgląd w `{"demo": "time"}`. Po zmianie zachowania: aktualizacja `RECIPE.md` i
 ## Etap 1: planeta macierzysta obraca się z dobą - zrobione
 
 Wykonanie: 48 klatek w `art/station/`, `station.png` usunięty. Terminator stały, obraca się
-powierzchnia (szum 3D z hashem w `gen_sprites.py`, żeby klatki były spójne), 90 miast
+powierzchnia (szum 3D z hashem w `gen_sprites.py`, żeby klatki były spójne), 120 miast
 z projekcją na klatkę. Ta sama grafika skalowana dla compact. Złoty migający punkt na
 planecie został bez zmian. Timer zegara co 60 s, render tylko przy zmianie.
 

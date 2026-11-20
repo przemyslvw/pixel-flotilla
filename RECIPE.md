@@ -248,10 +248,15 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - Pieces moved by a `transition` must start off screen or start invisible (0x0, grown at their
   delay): they are drawn at their start state from the moment they mount.
 - The mod's JS runtime has the local time zone (`getTimezoneOffset`), so "on the hour" is local.
+- Everything follows the local wall clock, so at a daylight-saving change the planet, the moon
+  and the far planet jump an hour forward in spring and step an hour back in autumn: the same
+  hour always shows the same sky. Calm keeps them still between the minute clock checks (they
+  step, never glide).
 - The moon's phase uses the mean month, so it can be off by up to about half a day from the real
   phase; with 8 frames that rarely shows.
 - An `image` is blank until its file loads, so swapping its path blinks. The planet keeps its
-  previous frame under the new one; the ships' tilt frames still blink now and then for a frame.
+  previous frame under the new one for 2 s; the ships' tilt frames still blink now and then for
+  a frame.
 - Don't name a field like a method: the view already has `place()` (it moves ships), and a
   `this.place = {...}` hid it and crashed every render with a working ship. `herdr-app check`
   doesn't catch it, it doesn't render ships; look at the window with an agent working.
