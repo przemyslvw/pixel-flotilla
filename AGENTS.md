@@ -32,7 +32,9 @@ topic `herdr-layout`), w formacie galerii:
 ```
 layouts/Pixel-Flotilla*.json + .png  layouty (zwykły i Compact) oraz miniatury w ustawieniach
 themes/Pixel-Flotilla.json           motyw terminala
-mods/pixel-flotilla/                 mod pasa ze statkami; art/ = sprite'y i tło okna (bg.png)
+mods/pixel-flotilla/                 mod pasa ze statkami; art/ = sprite'y i tło okna (bg.png);
+                                     fx.js = efekty statków, sky.js = eventy nieba co kwadrans,
+                                     time.js = obrót planety, księżyc z fazą, odległa planeta i odcień nieba wg zegara
 mods/pixel-flotilla-spaces/          klon spaces z avatarami w kolorach motywu
 integrations/claude-code/            hook aktywności Claude (async); dowiązany z ~/.claude/hooks/,
                                      zapisuje ~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json
@@ -41,6 +43,9 @@ README.md, RECIPE.md, preview.png    opis dla ludzi, brief dla agentów, zrzut d
 ```
 
 - README i RECIPE po angielsku (galeria). Po zmianie zachowania zaktualizuj RECIPE.
+- Eventy nieba (kometa :00, gwiazda :15/:45, rój :30) oglądamy przez props
+  `{"demo": "sky"}`; okno musi być na wierzchu (zasłonięte najpewniej nie rysuje przejść
+  i kometa „znika” - obserwacja z 2026-11-19, niepotwierdzona w dokumentacji).
 - `preview.png` robimy w trybie demo (props bloku `flotilla`: `{"demo": true, "lang": "en"}`),
   w osobnym space i z ukrytym sidebarem - bez prywatnych nazw, maili i treści rozmów.
 - Nowe, osobne layouty/mody: unikalna nazwa, żeby nie kolidowały z wbudowanymi ani z galerii.

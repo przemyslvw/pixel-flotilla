@@ -271,70 +271,245 @@ def save(img, path, mirror=False):
 
 
 EARTH = {
-    "sea": (0x8C, 0x9B, 0xC4, 255),  # theme ANSI blue
-    "sea_night": (0x4F, 0x55, 0x7A, 255),
-    "land": (0xA9, 0xB5, 0x6E, 255),  # theme ANSI green
-    "land_night": (0x5E, 0x63, 0x42, 255),
-    "air": (0xA8, 0xB6, 0xDC, 255),  # theme bright blue, atmosphere rim
+    # day: highlight, base, shade per material; the base tones are the theme's ANSI blue and green
+    "sea": [(0xA4, 0xB3, 0xD8, 255), (0x8C, 0x9B, 0xC4, 255), (0x72, 0x7F, 0xAE, 255)],
+    "shallow": [(0xB4, 0xC6, 0xD6, 255), (0x9C, 0xB0, 0xC8, 255), (0x80, 0x92, 0xB2, 255)],
+    "land": [(0xBC, 0xC6, 0x80, 255), (0xA9, 0xB5, 0x6E, 255), (0x86, 0x91, 0x58, 255)],
+    "forest": [(0x96, 0xA4, 0x60, 255), (0x80, 0x8F, 0x52, 255), (0x66, 0x72, 0x45, 255)],
+    "sand": [(0xE0, 0xC8, 0x8A, 255), (0xCC, 0xB0, 0x74, 255), (0xA8, 0x8E, 0x60, 255)],
+    "ice": [(0xFF, 0xF6, 0xDC, 255), (0xEE, 0xE1, 0xB4, 255), (0xC4, 0xBC, 0xA8, 255)],
+    "cloud": [(0xFF, 0xF6, 0xDC, 255), (0xEE, 0xE1, 0xB4, 255), (0xC8, 0xBF, 0xA6, 255)],
+    # night: one tone per material, plus the dusk band between night and day
+    "night": {"sea": (0x3A, 0x3E, 0x5E, 255), "shallow": (0x40, 0x48, 0x64, 255),
+              "land": (0x4C, 0x50, 0x38, 255), "forest": (0x42, 0x47, 0x32, 255),
+              "sand": (0x5A, 0x50, 0x3E, 255), "ice": (0x5A, 0x58, 0x6E, 255),
+              "cloud": (0x52, 0x50, 0x68, 255)},
+    "dusk": (0x7A, 0x62, 0x80, 255),  # a plum glow along the terminator
+    "air": [(0xC4, 0xD0, 0xEE, 255), (0xA8, 0xB6, 0xDC, 255)],  # atmosphere: inner and outer rim
 }
 
 
-def _noise(seed, cell):
-    """Smooth value noise on a coarse grid, bilinear between cells; returns f(x, y) -> 0..1."""
-    rnd = random.Random(seed)
-    table = {}
+def _noise3(seed, cell):
+    """Smooth value noise in 3D, trilinear between lattice points; returns f(x, y, z) -> 0..1.
+    Lattice values come from a hash, not a sequence, so any lookup order gives the same field:
+    every frame of the turning planet samples the same surface."""
 
-    def at(i, j):
-        if (i, j) not in table:
-            table[(i, j)] = rnd.random()
-        return table[(i, j)]
+    def at(i, j, k):
+        h = (i * 73856093) ^ (j * 19349663) ^ (k * 83492791) ^ (seed * 2654435761)
+        h = (h ^ (h >> 13)) * 1274126177 & 0xFFFFFFFF
+        return ((h ^ (h >> 16)) & 0xFFFF) / 0xFFFF
 
-    def f(x, y):
-        gx, gy = x / cell, y / cell
-        i, j = math.floor(gx), math.floor(gy)
-        fx, fy = gx - i, gy - j
-        fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
-        top = at(i, j) * (1 - fx) + at(i + 1, j) * fx
-        bot = at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx
-        return top * (1 - fy) + bot * fy
+    def f(x, y, z):
+        gx, gy, gz = x / cell, y / cell, z / cell
+        i, j, k = math.floor(gx), math.floor(gy), math.floor(gz)
+        fx, fy, fz = gx - i, gy - j, gz - k
+        fx, fy, fz = (t * t * (3 - 2 * t) for t in (fx, fy, fz))
+        out = 0.0
+        for di, wx in ((0, 1 - fx), (1, fx)):
+            for dj, wy in ((0, 1 - fy), (1, fy)):
+                for dk, wz in ((0, 1 - fz), (1, fz)):
+                    out += at(i + di, j + dj, k + dk) * wx * wy * wz
+        return out
 
     return f
 
 
-def station():
+PLANET_FRAMES = 48  # one turn a day, a frame every 30 minutes; time.js FRAMES must match
+CITY = (0xF2, 0xC8, 0x6A, 255)  # warm city lights on the night side
+
+
+def _surface():
+    """The home planet's surface as a function of a point on the unit sphere (x right, y down,
+    z toward the viewer before turning) -> (material, cloud), plus its city lights as unit
+    vectors on land. Materials: sea, shallow (near a coast), land, forest, sand, ice."""
+    big, fine, wet, cl, wisp = (_noise3(1304, 14), _noise3(1309, 5), _noise3(77, 9),
+                                _noise3(112, 7), _noise3(518, 3))
+    r = 40
+
+    def height(p):
+        x, y, z = (c * r for c in p)
+        return big(x, y, z) * 0.75 + fine(x, y, z) * 0.25
+
+    def at(p):
+        x, y, z = (c * r for c in p)
+        hgt = height(p)
+        lat = abs(p[1])
+        cap = 0.84 + (fine(x * 1.7, y, z * 1.7) - 0.5) * 0.16  # a ragged polar edge
+        if lat > cap:
+            mat = "ice"
+        elif hgt > 0.55:
+            dry = wet(x, y, z) + (0.18 if 0.15 < lat < 0.45 else -0.12)  # deserts in the dry belts
+            mat = "sand" if dry > 0.68 else "forest" if fine(x * 1.3, y * 1.3, z * 1.3) > 0.58 else "land"
+        else:
+            mat = "shallow" if hgt > 0.5 else "sea"
+        c = cl(x * 0.7, y * 1.8, z * 0.7) * 0.8 + wisp(x, y * 1.5, z) * 0.2  # streaky bands, ragged edges
+        return mat, c > 0.7
+
+    rnd = random.Random(4417)
+    cities = []
+    while len(cities) < 120:
+        lat = math.asin(rnd.uniform(-0.75, 0.75))
+        lon = rnd.uniform(0, 2 * math.pi)
+        p = (math.cos(lat) * math.sin(lon), math.sin(lat), math.cos(lat) * math.cos(lon))
+        mat, cloud = at(p)
+        if mat in ("land", "forest") and not cloud:
+            cities.append(p)
+    return at, cities
+
+
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+SUN = (0.52, -0.74, 0.42)  # toward the sun: upper right, a little toward the viewer
+
+
+def station(turn=0.0, surface=None):
     """The home planet: a big Earth lit from the upper right, its centre placed just past the
-    strip's left edge so only a slice of it shows."""
+    strip's left edge so only a slice of it shows. `turn` (0..1) is how far it has spun: the
+    surface moves left to right under a fixed sun, and city lights show on the night side.
+    Lit by a 3D sun: each material in three tones (highlight, base, shade) with a narrow
+    dither between them, a plum dusk band along the terminator, clouds casting a shadow
+    down-left, a two-pixel atmosphere on the lit limb."""
+    at, cities = surface or _surface()
     r = 40
     w = h = 2 * r + 2
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     px = img.load()
     cx = cy = w / 2
-    lx, ly = 0.5, -0.87
-    big, fine = _noise(1304, 14), _noise(1309, 5)
-    clouds = _noise(112, 7)
+    n = math.sqrt(sum(c * c for c in SUN))
+    lx, ly, lz = (c / n for c in SUN)
+    a = 2 * math.pi * turn
+    ca, sa = math.cos(a), math.sin(a)
+
+    def sample(x, y):
+        """(material, cloud, light) at pixel (x, y), or None off the disc."""
+        dx, dy = x + 0.5 - cx, y + 0.5 - cy
+        nx, ny = dx / r, dy / r
+        q = 1 - nx * nx - ny * ny
+        if q < 0:
+            return None
+        nz = math.sqrt(q)
+        # the surface point under this pixel: turned back by `a` around the vertical axis
+        p = (nx * ca - nz * sa, ny, nx * sa + nz * ca)
+        mat, cloud = at(p)
+        return mat, cloud, nx * lx + ny * ly + nz * lz
+
+    grid = {(x, y): sample(x, y) for y in range(h) for x in range(w)}
+    night = set()
+    for y in range(h):
+        for x in range(w):
+            s = grid[(x, y)]
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            if s is None:
+                d = math.hypot(dx, dy)
+                lit = (dx * lx + dy * ly) / d
+                if d <= r + 1.2 and lit > 0.05:
+                    px[x, y] = EARTH["air"][1]
+                elif d <= r + 2.2 and lit > 0.45 and (x + y) % 2 == 0:
+                    px[x, y] = EARTH["air"][1]
+                continue
+            mat, cloud, light = s
+            t = (BAYER[y % 4][x % 4] + 0.5) / 16 - 0.5  # -0.5..0.5, for narrow dithered edges
+            lv = light + t * 0.08
+            if cloud:
+                mat = "cloud"
+            elif lv > 0.12:
+                # a cloud's shadow: the pixel up-right of here (toward the sun) is cloud
+                up = grid.get((x + 1, y - 1)) or grid.get((x, y - 1))
+                if up and up[1] and mat not in ("ice",):
+                    lv = 0.1
+            if lv > 0.78:
+                px[x, y] = EARTH[mat][0]
+            elif lv > 0.28:
+                px[x, y] = EARTH[mat][1]
+            elif lv > 0.05:
+                px[x, y] = EARTH[mat][2]
+            elif lv > 0.01:
+                px[x, y] = EARTH["dusk"] if mat in ("sea", "shallow", "cloud", "ice") else EARTH["night"][mat]
+            else:
+                px[x, y] = EARTH["night"][mat]
+                if mat in ("land", "forest"):
+                    night.add((x, y))
+            # a bright inner rim where the limb faces the sun
+            if math.hypot(dx, dy) > r - 1.1 and light > 0.3:
+                px[x, y] = EARTH["air"][0]
+    # City lights: each city turned forward by `a`, on the near side and over dark land.
+    for p in cities:
+        nx, nz = p[0] * ca + p[2] * sa, -p[0] * sa + p[2] * ca
+        if nz < 0.25:
+            continue
+        x, y = int(cx + nx * r), int(cy + p[1] * r)
+        if (x, y) in night:
+            px[x, y] = CITY
+    return img
+
+
+def moon(phase):
+    """A small moon in one of 8 phases (0 new, 2 first quarter, 4 full, 6 last quarter), lit as
+    seen from the northern hemisphere: waxing on the right, waning on the left. The dark side
+    stays a faint disc, so a new moon is almost invisible against the sky. A dark outline keeps
+    it apart from the cream clouds when it passes in front of the home planet."""
+    r = 3.5
+    n = 7
+    img = Image.new("RGBA", (n + 2, n + 2), (0, 0, 0, 0))
+    k = math.cos(2 * math.pi * phase / 8)
+    lit_c, crater, dark = PAL["C"], (0xC9, 0xBC, 0x94, 255), PAL["P"]
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x + 0.5 - r, y + 0.5 - r
+            if math.hypot(dx, dy) > r:
+                continue
+            half = math.sqrt(max(0.0, r * r - dy * dy))
+            bias = 0.6 if k > 0.1 else 0.0  # a crescent two pixels wide, not one
+            lit = dx > k * half - bias if phase <= 4 else dx < -k * half + bias
+            if phase == 0:
+                lit = False
+            img.putpixel((x + 1, y + 1), (crater if (x, y) in ((2, 2), (4, 4), (3, 5)) else lit_c) if lit else dark)
+    disc = img.copy()
+    for y in range(n + 2):
+        for x in range(n + 2):
+            if disc.getpixel((x, y))[3]:
+                continue
+            near = any(0 <= x + i < n + 2 and 0 <= y + j < n + 2 and disc.getpixel((x + i, y + j))[3]
+                       for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if near:
+                img.putpixel((x, y), PAL["D"])
+    return img
+
+
+FAR = {
+    "lit": (0x7A, 0x5A, 0x69, 255),  # smoke, as the comet's: dim against the plum sky
+    "shade": (0x5A, 0x40, 0x4E, 255),
+    "ring": (0x8C, 0x74, 0x58, 255),  # a muted gold
+    "ring_shade": (0x6A, 0x56, 0x46, 255),
+}
+
+
+def far_planet():
+    """A small, dim ringed planet far behind the fleet, lit from the upper right like the home
+    planet. The ring's back half goes behind the body, its front half over it."""
+    r, ra, rb, tilt = 4, 7.5, 2.4, -0.22
+    w, h = 17, 11
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    cx, cy = w / 2, h / 2
+    lx, ly = 0.6, -0.8
+    ct, st = math.cos(tilt), math.sin(tilt)
     bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+    def ring_at(dx, dy):
+        u, v = dx * ct + dy * st, -dx * st + dy * ct  # into the ring's own axes
+        e = (u / ra) ** 2 + (v / rb) ** 2
+        return 0.62 <= e <= 1.0, v
+
     for y in range(h):
         for x in range(w):
             dx, dy = x + 0.5 - cx, y + 0.5 - cy
-            d = math.hypot(dx, dy)
-            if d > r:
-                # thin atmosphere on the lit limb
-                if d <= r + 1 and (dx * lx + dy * ly) / d > 0.15:
-                    px[x, y] = EARTH["air"]
-                continue
-            s = (dx * lx + dy * ly) / r  # -1..1, positive = lit
-            day = s > 0.05 or (s > -0.2 and (s + 0.2) * 16 / 0.25 > bayer[y % 4][x % 4] + 0.5)
-            # sphere-ish texture lookup: squash toward the limb so continents wrap around
-            k = 1 / max(0.35, math.sqrt(max(0.0, 1 - (d / r) ** 2)))
-            u, v = cx + dx * k * 0.8, cy + dy * k * 0.8
-            land = big(u, v) * 0.75 + fine(u, v) * 0.25 > 0.6
-            lat = abs(dy) / r
-            if lat > 0.86 or clouds(u * 0.6, v * 1.8) > 0.78:
-                px[x, y] = PAL["C"] if day else EARTH["sea_night"]
-            elif land:
-                px[x, y] = EARTH["land"] if day else EARTH["land_night"]
-            else:
-                px[x, y] = EARTH["sea"] if day else EARTH["sea_night"]
+            on_ring, v = ring_at(dx, dy)
+            body = math.hypot(dx, dy) <= r
+            if on_ring and (v > 0 or not body):  # front half, or the back half beside the body
+                img.putpixel((x, y), FAR["ring"] if dx > -2 else FAR["ring_shade"])
+            elif body:
+                s = (dx * lx + dy * ly) / r
+                lit = s > 0.1 or (s > -0.35 and (s + 0.35) * 16 / 0.45 > bayer[y % 4][x % 4] + 0.5)
+                img.putpixel((x, y), FAR["lit"] if lit else FAR["shade"])
     return img
 
 
@@ -409,7 +584,14 @@ def main():
             sizes[f"flame-{name}-{i}"] = save(grid(art), out / f"flame-{name}-{i}.png", mirror=True)
     for name, art in BADGES.items():
         sizes[f"badge-{name}"] = save(grid(art), out / f"badge-{name}.png")
-    sizes["station"] = save(station(), out / "station.png")
+    (out / "station").mkdir(parents=True, exist_ok=True)
+    surface = _surface()
+    for i in range(PLANET_FRAMES):
+        sizes["station"] = save(station(i / PLANET_FRAMES, surface), out / "station" / f"station-{i:02d}.png")
+    (out / "moon").mkdir(parents=True, exist_ok=True)
+    for i in range(8):
+        sizes["moon"] = save(moon(i), out / "moon" / f"moon-{i}.png")
+    sizes["far-planet"] = save(far_planet(), out / "far-planet.png")
     for i, (seed, r) in enumerate(((3, 9), (5, 6), (11, 4), (17, 7), (23, 3))):
         sizes[f"rock-{i}"] = save(asteroid(seed, r), out / f"rock-{i}.png")
     sizes["band"] = save(band_bg(), out / "band.png")

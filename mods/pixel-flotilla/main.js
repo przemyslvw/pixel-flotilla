@@ -16,10 +16,14 @@
 // On the quarter hour something crosses the sky: a comet on the hour, a meteor shower at half past,
 // a shooting star at a quarter past and to (sky.js);
 // calm keeps only the comet, without its flash and the fleet's reaction. {"demo": "sky"} shows them often.
+// The home planet turns once a day, a moon in its real phase orbits it and a far ringed planet crosses
+// the strip once a day, and the sky glows at sunrise and sunset and darkens at night (time.js; the sun
+// is reckoned for central Poland unless props give "lat" and "lon"); {"demo": "time"} runs them fast.
 
-import { View, div, image } from "gpui-kit";
+import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { emit, particle, GO } from "./fx.js";
 import { COMET, untilQuarter, due, comet, shootingStar, shower, blinks, veil, ember } from "./sky.js";
+import { clock, demoClock, timeState, sameTime, MOON, FAR, PLACE, NIGHT_COLOR } from "./time.js";
 import { agents, run, theme, checking, readTextFile, home, exec, props, shared, setShared } from "herdr";
 
 const ART = "mods/pixel-flotilla/art";
@@ -36,6 +40,9 @@ const EDGE = 90; // keeps the widest hull and its label inside the strip's right
 const POLL = 1000; // activity files, only while a Claude agent works
 const SKY_DEMO = 12_000; // props {"demo": "sky"}: an event this often: comet, shooting star, shower in turn
 const FOLLOW = 450; // while the comet flies, re-render this often so the ships' lean follows it
+const CLOCK = 60_000; // how often the planet and the moon look at the clock (a render only on a change)
+const CLOCK_DEMO = 250; // props {"demo": "time"}
+const PREV_KEEP = 2000; // the planet's old frame stays under a new one this long, while the new one loads
 // Tilt: working ships lean toward where they fly, or where they shoot when mining and testing.
 // Frames come from tools/gen_sprites.py (TILTS, TILT_PAD): every 10 degrees up to 30, on a canvas
 // padded 18 px around the hull. A change of lean steps through the frames between, one per TURN ms.
@@ -169,7 +176,76 @@ export default class Flotilla extends View {
     this.sky = null; // the sky event on screen: { n, kind, t0, pos, parts, embers, body, front, veil, go }
     this.skyN = 0;
     this.follow = null; // the re-render timer while the comet flies
-    if (!checking()) this.skyWait(cx);
+    this.demoTime = p.demo === "time";
+    const deg = (v, max) => (typeof v === "number" && Math.abs(v) <= max ? v : null);
+    this.sunAt = { lat: deg(p.lat, 90) ?? PLACE.lat, lon: deg(p.lon, 180) ?? PLACE.lon }; // where the sun is reckoned
+    this.timeStart = Date.now();
+    this.time = this.timeNow();
+    this.prevFrame = this.time.frame; // the planet's last frame, kept under the new one while it loads
+    if (!checking()) {
+      this.skyWait(cx);
+      cx.timer.every(this.demoTime ? CLOCK_DEMO : CLOCK, (cx) => {
+        const t = this.timeNow();
+        if (this.setTime(t, cx)) cx.notify();
+      });
+    }
+  }
+
+  // Takes a new clock state; true when it changed and the strip needs a render.
+  // A new planet frame keeps the old one under it for PREV_KEEP ms, long enough to load.
+  setTime(t, cx) {
+    if (sameTime(t, this.time)) return false;
+    if (t.frame !== this.time.frame) {
+      this.prevFrame = this.time.frame;
+      this.prevDrop?.cancel();
+      this.prevDrop = cx.timer.after(PREV_KEEP, (cx) => {
+        this.prevDrop = null;
+        if (this.prevFrame === this.time.frame) return;
+        this.prevFrame = this.time.frame;
+        cx.notify();
+      });
+    }
+    this.time = t;
+    return true;
+  }
+
+  // The planet's frame and the moon's phase and spot now (time.js).
+  timeNow() {
+    return timeState(this.demoTime ? demoClock(this.timeStart) : clock(), this.size.width, this.compact, this.sunAt);
+  }
+
+  // The sky's tint under the stars: darker at night, a warm glow from the bottom edge at sunrise and sunset.
+  tint() {
+    const m = this.time;
+    const layers = [];
+    if (m.night > 0) layers.push(div().absolute().left(0).top(0).size_full().bg(NIGHT_COLOR).opacity(m.night));
+    if (m.glow > 0) {
+      const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%")
+        .line_to("0%", "100%").close().build();
+      layers.push(div().absolute().left(0).top(0).size_full().opacity(m.glow)
+        .child(window.paint_path(rect, Background.linear_gradient(180, `${m.glowColor}00`, m.glowColor))
+          .absolute().left(0).top(0).size_full()));
+    }
+    return layers;
+  }
+
+  // The far planet, behind everything but the band and the stars.
+  farPlanet() {
+    const m = this.time;
+    const el = image(`${ART}/far-planet.png`).absolute().left(m.farX).top(m.farY).w(FAR.w).h(FAR.h);
+    if (!this.demoTime || this.calm) return el; // calm: no gliding, it steps with the clock
+    const glide = { duration: CLOCK_DEMO, easing: "linear" };
+    // a new id after midnight, so it jumps back to the right edge instead of gliding across
+    return el.id(`far-${m.farX > this.size.width / 2 ? "a" : "b"}`).transition("left", glide).transition("top", glide);
+  }
+
+  // The moon, under the planet on the far side of its orbit and over it on the near side.
+  moon() {
+    const m = this.time;
+    const el = image(`${ART}/moon/moon-${m.phase}.png`).absolute().left(m.x).top(m.y).w(MOON).h(MOON);
+    if (!this.demoTime || this.calm) return el; // calm: no gliding, it steps with the clock
+    const glide = { duration: CLOCK_DEMO, easing: "linear" };
+    return el.id(`moon-${m.front ? "front" : "back"}`).transition("left", glide).transition("top", glide);
   }
 
   // Wait for the next quarter hour (or the next demo event).
@@ -684,8 +760,9 @@ export default class Flotilla extends View {
     }
 
     return div().id("root").relative().size_full().overflow_hidden().bg("#2f1f28")
-      .on_size_change((size, cx) => { this.size = size; this.retarget(); cx.notify(); })
+      .on_size_change((size, cx) => { this.size = size; this.setTime(this.timeNow(), cx); this.retarget(); cx.notify(); })
       .child(image(`${ART}/band.png`).absolute().left(0).top(0).w(Math.max(2700, w)).h(H))
+      .children(this.tint())
       .children(this.stars.map((st) => {
         const x = 3 * Math.round((st.fx * w) / 3);
         const p = { from: st.high, to: st.low, period: st.period, easing: "ease-in-out" };
@@ -697,14 +774,18 @@ export default class Flotilla extends View {
         if (!this.calm) star.loop("opacity", p);
         return star;
       }))
+      .child(this.farPlanet())
       .children(this.sky?.veil ? [veil(`sky-${this.sky.n}`, w, this.size.height, this.sky.go)] : [])
       .children(this.sky ? this.sky.parts.map((p) => particle(p, this.sky.go)) : [])
       .children(this.sky ? this.sky.embers.map((e) => ember(e, this.sky.go)) : [])
       .children(this.sky?.body ? [this.sky.body(this.sky.go)] : [])
-      .child(image(`${ART}/station.png`).absolute().left(this.compact ? -86 : -114).top(this.compact ? -54 : -60)
-        .w(this.compact ? 186 : 246).h(this.compact ? 186 : 246))
+      .children(this.time.front ? [] : [this.moon()])
+      .children([...new Set([this.prevFrame, this.time.frame])].map((f) => // an image is blank until it loads
+        image(`${ART}/station/station-${String(f).padStart(2, "0")}.png`).absolute().left(this.compact ? -86 : -114)
+          .top(this.compact ? -54 : -60).w(this.compact ? 186 : 246).h(this.compact ? 186 : 246)))
       .children(this.calm ? [] : [div().absolute().left(this.compact ? 48 : 63).top(this.compact ? 64 : 96).w(3).h(3).bg(C.gold)
         .loop("opacity", { from: 0, to: 1, period: 1600 })])
+      .children(this.time.front ? [this.moon()] : [])
       .children(rocks)
       .children(drones)
       .children(escorts)

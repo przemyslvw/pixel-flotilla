@@ -34,20 +34,52 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - **The flotilla strip** (108 px, between the work area and the status bar), left to right:
   - a static band (2700x108, pixel scale 3): night `#2f1f28` dithered into deep plum toward the
     bottom, 200 cream and gold pixel stars;
+  - the sky's tint, between the band and the stars, from the sun's altitude (a low-precision
+    solar position, about a degree) for the date at 52 N, 19 E or the layout props `lat`/`lon`:
+    at night a `#120a10` layer at up to 0.4 opacity (from 4 degrees below the horizon, full at
+    14 below); around sunrise and sunset a glow rising from the bottom edge, a vertical gradient
+    (`window.paint_path` with `Background.linear_gradient(180, transparent, color)`) at up to 0.34
+    opacity, peaking 2 degrees below the horizon and gone at 6 above and 10 below, rose
+    `#d97a6c` in the morning and orange `#e08a4e` in the evening. Day is untouched. Both levels
+    are rounded to 0.02 so the minute timer re-renders only when they visibly move;
   - 46 extra stars at random places (3 px dots, some 6 px, 15% as 9 px crosses; cream or gold)
     that blink at random;
-  - the home planet, drawn over the stars at left -114, top -60 (246x246, sprite `station.png`):
-    a big Earth whose centre sits just past the strip's left edge, so only its right slice shows
-    (to about x 130), clipped top and bottom; lit from the upper right, blue seas (`#8c9bc4`),
-    green continents (`#a9b56e`), cream clouds, a light-blue atmosphere on the lit limb; the
-    night side (lower left) in dark blue and olive behind a dithered terminator; a 3 px gold city
-    light on the night side at left 63, top 96 pulsing every 1.6 s;
+  - a far ringed planet (51x33, `far-planet.png`: a 9 px body in dim smoke `#7a5a69` with a
+    dithered shade, lit from the upper right, and a muted gold ring whose back half goes behind
+    the body), drawn right over the stars, under everything else. It crosses the strip right to
+    left once a local day, x = width - share of the day * (width + 51), on a shallow arc: top 36
+    at midnight, 6 at noon (compact 24 and 3), snapped to the 3 px grid. It is at the right edge
+    at midnight, mid-strip at noon, and passes behind the dock and the home planet late at night;
+  - the home planet, drawn over the stars at left -114, top -60 (246x246, sprites
+    `station/station-00..47.png`): a big Earth whose centre sits just past the strip's left edge,
+    so only its right slice shows (to about x 130), clipped top and bottom; lit by a 3D sun from
+    the upper right and a little toward the viewer, every material in three tones (highlight,
+    base, shade) with a narrow ordered dither between them: seas around the theme blue
+    `#8c9bc4` with lighter shallows along the coasts, land around the theme green `#a9b56e` with
+    darker forests and sandy deserts in the dry belts, ragged cream polar caps, streaky clouds
+    that cast a one-pixel shadow down-left; a thin plum dusk line (`#7a6280`) on the terminator,
+    a dark night side (lower left) with warm city lights (`#f2c86a`) on the land, and a light-blue
+    atmosphere two pixels wide on the lit limb with a brighter inner rim; a 3 px gold light at
+    left 63, top 96 pulsing every 1.6 s. It turns once a local day: 48 frames, one per 30 min,
+    the surface moving left to right under a fixed sun, the same face at the same hour;
+  - a moon (27x27, `moon/moon-0..7.png`: a 7 px disc with a dark plum outline, cream lit side,
+    plum dark side) in its real phase, 8 frames from the mean synodic month (29.530588853 days)
+    counted from the new moon of 2000-01-06 18:14 UTC, lit as seen from the northern hemisphere.
+    It rides a tilted ellipse over the planet's visible slice (centre 54, 56, half axes 68 and 24,
+    the right end 10 px higher; compact 40, 40, 52, 16, 6), snapped to the 3 px grid: it enters
+    from the strip's left edge in front of the planet, is lowest at its transit (local noon plus
+    the moon's age as a share of the month: noon at new moon, midnight at full moon) and sets at
+    the planet's right limb, short of the dock; the far half is drawn under the planet, which
+    hides it, so it shows about half the day;
   - five plum asteroids (24-60 px, cream rim on the upper left, dark craters) spread over the
     right 38% of the strip, each bobbing 4 px;
   - one ship per agent, with a 10 px label under it: the space name only (the hull color tells
     the agent; agents without their own color get `<agent> · <space>`), and with the hook the
     activity in gold on a second line below; the focused agent's label is gold, others dim.
     Working ships roam y 4-44 so both lines stay inside the strip and avoid other ships' labels.
+  - on the local quarter hour, behind the planet, rocks and ships: on the hour a burning comet
+    with a flickering flame tail, a sky flash, sparks and embers that dim behind it; at :15 and
+    :45 a long shooting star; at :30 a small meteor shower (details under How it behaves).
 - **Ships** (pixel scale 3, facing the way they last moved): cruiser 54x27 (hull and stripes in
   the agent's color, plum bridge), interceptor 48x21 (dart), shuttle 36x15,
   frigate 57x27 (twin booms on a spine), hauler 57x21 (cargo pods above and below), manta 51x27
@@ -159,6 +191,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   every 12 s.
 - **FX demo**: layout props `{"demo": "fx"}` show eight working ships, one per activity (plus
   escorts, a failed test and a smoking ship), to look at the effects.
+- **Time demo**: layout props `{"demo": "time"}` show the demo fleet with a day every 20 s and
+  a lunar month every 4 demo days: the planet spins, the moon crosses, changing phase, the
+  far planet crosses the strip and the sky goes through night, dawn, day and dusk.
 - **Demo**: layout props `{"demo": true}` (and `"lang": "en"` to skip the system language) on the strip block replace the agents with a fixed
   fleet in every state (names api, web, docs, infra, shell), for screenshots; clicks do nothing.
 - **Language**: labels in Polish when `FLOTILLA_LANG`, `LC_ALL`, `LC_MESSAGES` or `LANG` starts
@@ -184,8 +219,10 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   `readTextFile`, `home()`, `exec("sh")` once for the language, `checking()`. Animation is all
   native: `loop` (opacity, top, left), `transition` (left, top), `.tooltip`, `.on_size_change`.
   Timers: one 2.6 s retarget timer while any agent works, one 1 s poll while a Claude agent works,
-  one waiting for the next quarter hour, and a 450 ms re-render while the comet flies.
-  `sky.js` builds the sky events, `fx.js` the per-tick effects.
+  one waiting for the next quarter hour, a 450 ms re-render while the comet flies, and a 60 s
+  clock check (250 ms in the time demo) that re-renders only when the planet's frame, the
+  moon's phase or spot, the far planet's spot or the sky's tint changed. `sky.js` builds the
+  sky events, `fx.js` the per-tick effects, `time.js` the clock-driven sky.
 - `mods/pixel-flotilla-spaces/`: the shipped `spaces` mod with only its avatar `MARK` palette
   changed to the theme colors and a `checking()` guard before machine polling and timers. Its stock
   Git queries, folder watches, machine management and `hc` behavior are unchanged.
@@ -211,6 +248,21 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - Pieces moved by a `transition` must start off screen or start invisible (0x0, grown at their
   delay): they are drawn at their start state from the moment they mount.
 - The mod's JS runtime has the local time zone (`getTimezoneOffset`), so "on the hour" is local.
+- Everything follows the local wall clock, so at a daylight-saving change the planet, the moon
+  and the far planet jump an hour forward in spring and step an hour back in autumn: the same
+  hour always shows the same sky. Calm keeps them still between the minute clock checks (they
+  step, never glide).
+- The moon's phase uses the mean month, so it can be off by up to about half a day from the real
+  phase; with 8 frames that rarely shows.
+- An `image` is blank until its file loads, so swapping its path blinks. The planet keeps its
+  previous frame under the new one for 2 s; the ships' tilt frames still blink now and then for
+  a frame.
+- Don't name a field like a method: the view already has `place()` (it moves ships), and a
+  `this.place = {...}` hid it and crashed every render with a working ship. `herdr-app check`
+  doesn't catch it, it doesn't render ships; look at the window with an agent working.
+- The planet's 48 frames must be sampled from one fixed surface: `gen_sprites.py` uses hashed 3D
+  noise on the sphere, so the lookup order does not matter. `PLANET_FRAMES` there and `FRAMES` in
+  `time.js` must match.
 - Only Claude Code has the activity hook; other agents show their status only.
 - Every running animation keeps the window redrawing; the default strip is never fully idle while
   it shows. Calm mode stops the decorative loops.
@@ -229,6 +281,15 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - A Claude ship is orange whatever hull it drew; a Kimi ship is white with black stripes.
 - With the hook registered, a Claude ship's label changes to "mining" during a Bash command.
 - Stars in the strip blink out of step.
+- With `{"demo": "time"}`, the home planet's continents slide left to right and a moon with a
+  dark outline crosses in front of it and sets behind its right limb, its phase changing; the
+  far ringed planet drifts right to left behind the ships and rocks, highest mid-strip; the sky
+  darkens at night and glows rose from the bottom at dawn and orange at dusk, the home planet
+  stays drawn through every frame change.
+- Sunrise and sunset by the sun's altitude match the almanac to a few minutes (Warsaw,
+  21 June: about 04:15 and 21:02 local).
+- At a given local hour the planet shows the same frame (`Math.floor(day share * 48)`), and the
+  moon's phase matches a calendar to within a day.
 - With `{"demo": "sky"}`, a comet with a flickering flame tail crosses about 1.5 s after load, the
   sky flashes, the miner and tester shoot at it and the docked ships blink; 12 s later a shooting
   star crosses a good part of the strip, and 12 s after that a few meteors fall one after another.
