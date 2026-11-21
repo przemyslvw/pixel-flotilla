@@ -117,8 +117,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   the width to the right edge, at most width - 90 px), rejecting bounds that overlap another ship,
   badge or label, then glides there (`transition` on left/top, 2.6 s ease-in-out); bobs 3 px every 0.7 s.
   Vertically the spot keeps the hull leaned 30 degrees plus the bob under the top edge and both label
-  lines above the bottom one; a label line is 16.5 px times the zoom (mod text follows the zoom, the
-  hulls don't; the zoom is the block's height over its 108 px, or 78 in compact). If the strip shrinks
+  lines above the bottom one; a label line is 17 px. The zoom scales everything the mod draws, but
+  `on_size_change` reports the block in zoomed px, so the mod divides that size by `settings().zoom`;
+  without it, at zoom 1.1 the strip looked 10% wider and ships and the far rock went past its right edge. If the strip shrinks
   under a ship and no free spot is found, it still moves to one inside.
   A ship that just started working (from the dock, blocked or refuelling) picks its first spot in the
   same render, without waiting for the tick, and flies that first leg in 1.5 s ease-in-out; that first
