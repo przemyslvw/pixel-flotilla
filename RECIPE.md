@@ -110,7 +110,7 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   the Claude `session_id` the hook writes to the agent's file (`session`), else by the terminal;
   a terminal's draw moves to its session once the file is read, so the ship doesn't change. A
   new session (also after `/clear`) draws again, avoiding the hull it flew before. Draws are
-  saved with `setShared("pixel-flotilla.hulls.v2", {key: {kind, seen}})`, so they survive mod
+  saved with `setShared("pixel-flotilla.hulls.v3", {key: {kind, seen}})`, so they survive mod
   reloads and Herdr restarts; written after render in a task; dropped after 3 days unseen.
   The mod reads each Claude agent's file once when it appears, even when idle.
 - **working**: patrols: every 2.6 s it tries up to 36 random spots in its zone (default from 30% of
