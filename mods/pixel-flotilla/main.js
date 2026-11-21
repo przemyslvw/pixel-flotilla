@@ -55,6 +55,15 @@ const TILT_MAX = 30;
 const TILT_PAD = 18;
 const TURN = 90;
 const tiltName = (d) => (d > 0 ? `u${d}` : `d${-d}`);
+const BOB = 3; // how high a working ship bobs
+// How far a working ship can stick out above its box: the hull leaned TILT_MAX, plus the bob.
+const overhang = (s) => {
+  const r = (TILT_MAX * Math.PI) / 180;
+  return Math.ceil((s.w * Math.sin(r) + s.h * Math.cos(r) - s.h) / 2) + BOB;
+};
+// One label line at text_size 10, zoom 1 (18 px measured at zoom 1.1). Mod text follows the zoom,
+// the hulls don't: line() scales it by the zoom, read off the block's height.
+const LINE = 16.5;
 const shooter = (act) => act?.act === "run" || act?.act === "test";
 const FRESH = 15 * 60 * 1000; // older activity is ignored
 const HULL_KEY = "pixel-flotilla.hulls.v3"; // bump the version to make everyone draw again; shared: { "s:<session>" | "t:<terminal>": { kind, seen } }
@@ -468,12 +477,20 @@ export default class Flotilla extends View {
     if (row >= 0) return { l: x - 16, t: y - 2, r: x + s.w + 25, b: y + s.h + 17 };
     const lines = a.status === "blocked" || this.act(a) ? 2 : 1;
     const badge = a.status === "blocked" || a.status === "done";
-    return { l: x - 30, t: y - (badge ? 24 : 0), r: x + s.w + 30, b: y + s.h + 5 + lines * 14 };
+    const top = badge ? 24 : a.status === "working" ? overhang(s) : 0;
+    return { l: x - 30, t: y - top, r: x + s.w + 30, b: y + s.h + 3 + lines * this.line() };
+  }
+
+  // A label line's height: the block is H (or COMPACT_H) px at zoom 1 and grows with the zoom.
+  line() {
+    return Math.ceil(LINE * Math.max(1, this.size.height / (this.compact ? COMPACT_H : H)));
   }
 
   free(a, x, y) {
     const b = this.bounds(a, x, y);
-    if (b.l < 0 || b.t < 0 || b.r > this.size.width || b.b > this.size.height) return false;
+    // Vertically retarget picks y inside the strip already; in the compact strip the tallest hull and
+    // its label fill it exactly, so a check here would reject every spot.
+    if (b.l < 0 || b.r > this.size.width) return false;
     for (const other of this.list()) {
       if (other.address === a.address) continue;
       const spot = this.spots.get(other.address);
@@ -486,7 +503,8 @@ export default class Flotilla extends View {
 
   // tick: a new leg for everyone. Shooting ships (mining, testing) alternate: a leg to a new spot
   // with no shots, then a leg holding still while they fire.
-  retarget(only = null, tick = false) {
+  // first: the leg out of the dock (or a new ship's spot) ends at the latest in the strip's middle.
+  retarget(only = null, tick = false, first = false) {
     for (const a of this.list()) {
       if (a.status !== "working" || (only && a.address !== only.address)) continue;
       const act = this.act(a);
@@ -498,18 +516,34 @@ export default class Flotilla extends View {
         this.firing.set(a.address, fire);
         if (fire) { this.place(a.address, spot.x, spot.y); continue; }
       }
-      const maxY = Math.max(4, this.size.height - 64);
-      let last = null;
+      const { width: w, height: h } = this.size;
+      const s = this.hulls.get(a.address) ?? HULLS[0];
+      // Vertically: the leaned nose stays under the top edge, the label lines above the bottom one.
+      const minY = overhang(s);
+      const maxY = Math.max(minY, h - s.h - 3 - (act ? 2 : 1) * this.line());
+      let lo = w * z[0], hi = w * (z[0] + z[1]);
+      if (first) {
+        hi = Math.min(hi, w / 2 - s.w / 2);
+        lo = Math.min(lo, hi - w * 0.15);
+      }
+      let last = null, placed = false;
       for (let attempt = 0; attempt < 36; attempt++) {
-        const x = Math.max(30, Math.min(Math.round(this.size.width * (z[0] + z[1] * this.random())), this.size.width - EDGE));
-        const y = Math.round(4 + (maxY - 4) * this.random());
+        const x = Math.max(30, Math.min(Math.round(lo + (hi - lo) * this.random()), w - EDGE));
+        const y = Math.round(minY + (maxY - minY) * this.random());
         last = [x, y];
         if (this.free(a, x, y)) {
           this.place(a.address, x, y);
+          placed = true;
           break;
         }
       }
-      if (last && !this.spots.has(a.address)) this.place(a.address, ...last);
+      // No free spot: still fly somewhere inside when there is no spot yet, the strip shrank under
+      // the old one, or this is the first leg (it must leave the dock).
+      if (!placed && last) {
+        const old = this.spots.get(a.address);
+        const out = old && (old.x > w - EDGE || old.y < minY || old.y > maxY);
+        if (!old || out || first) this.place(a.address, ...last);
+      }
     }
   }
 
@@ -642,7 +676,7 @@ export default class Flotilla extends View {
     // Just started patrolling (from the dock, blocked or refuelling): fly off now, not on the next tick.
     if (roams && (!this.spots.has(a.address) || !this.roaming.has(a.address))) {
       if (this.spots.has(a.address)) this.launched.set(a.address, Date.now());
-      this.retarget(a);
+      this.retarget(a, false, true);
     }
     if (roams) this.roaming.add(a.address); else this.roaming.delete(a.address);
     if (!roams || !this.spots.has(a.address)) {
@@ -672,7 +706,7 @@ export default class Flotilla extends View {
     const what = act?.act;
 
     const body = div().absolute().left(0).top(0).w(s.w).h(s.h);
-    if (!this.calm) body.loop("top", { from: 0, to: working ? -3 : -1, period: working ? 700 : 2400 + (hash(a.address) % 900) });
+    if (!this.calm) body.loop("top", { from: 0, to: working ? -BOB : -1, period: working ? 700 : 2400 + (hash(a.address) % 900) });
 
     // Engine: a flickering flame behind the hull.
     if (s.flame && (working || a.status === "blocked") && what !== "compact") {
