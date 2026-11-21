@@ -89,10 +89,10 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   the agent's color, plum bridge), interceptor 48x21 (dart), shuttle 36x15,
   frigate 57x27 (twin booms on a spine), hauler 57x21 (cargo pods above and below), manta 51x27
   (crescent wing, tips swept forward), scout 36x15 (round pod with a probe), lancer 60x21 (spear
-  nose). Six Star Wars hulls join them: X-Wing 60x27 (open S-foils and wingtip cannons), TIE Fighter
+  nose). Six Star Wars hulls join them: X-Wing 60x27 (wings aft, long wingtip cannons), TIE Fighter
   48x27 (dark hexagonal solar panels), Millennium Falcon 60x27 (round hull, mandibles, offset
-  cockpit), Star Destroyer 60x27 (dagger hull and command tower), Y-Wing 60x27 (twin engine
-  nacelles and an exposed spine), A-Wing 60x21 (compact wedge). All are top views; no hull is wider
+  cockpit), Star Destroyer 60x27 (wedge hull, command tower aft), Y-Wing 60x27 (twin engine
+  nacelles aft, struts to a slim fuselage), A-Wing 60x21 (flat wedge between two engine pods). All are top views; no hull is wider
   than 60 px. Flames are 2-frame gold/white sprites behind the hull (the newer hulls borrow the
   cruiser's, interceptor's or shuttle's).
 - **Agent colors**: the shape is drawn at random, the color comes from the agent's `app`:
