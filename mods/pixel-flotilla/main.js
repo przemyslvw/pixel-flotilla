@@ -57,7 +57,7 @@ const TURN = 90;
 const tiltName = (d) => (d > 0 ? `u${d}` : `d${-d}`);
 const shooter = (act) => act?.act === "run" || act?.act === "test";
 const FRESH = 15 * 60 * 1000; // older activity is ignored
-const HULL_KEY = "pixel-flotilla.hulls"; // shared: { "s:<session>" | "t:<terminal>": { kind, seen } }
+const HULL_KEY = "pixel-flotilla.hulls.v2"; // v2: everyone drew again after the Star Wars hulls; shared: { "s:<session>" | "t:<terminal>": { kind, seen } }
 const HULL_KEEP = 3 * 24 * 3600 * 1000; // forget a draw nobody has shown for this long
 
 const HULLS = [
