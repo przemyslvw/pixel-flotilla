@@ -1,6 +1,7 @@
 // pixel-flotilla: a strip of space under the terminals where every agent is a pixel ship.
 // Each agent gets a random hull when it first shows up (cruiser, interceptor, shuttle,
-// frigate, hauler, manta, scout, lancer; all seen from above),
+// frigate, hauler, manta, scout, lancer, X-Wing, TIE Fighter, Millennium Falcon, Star Destroyer,
+// Y-Wing, A-Wing; all seen from above),
 // painted in its agent's color (Claude orange, Codex green, Kimi white with blue, agy in the Antigravity gradient, others cream),
 // different from the others' while there are enough. A Claude agent with the hook keeps it for its
 // whole session (a new session, also after /clear, draws again); others keep it per terminal.
@@ -69,6 +70,12 @@ const HULLS = [
   { kind: "manta", w: 51, h: 27, flame: { w: 9, h: 9, art: "kimi" } }, // crescent wing
   { kind: "scout", w: 36, h: 15, flame: { w: 6, h: 9, art: "other" } }, // round pod
   { kind: "lancer", w: 60, h: 21, flame: { w: 9, h: 9, art: "kimi" } }, // spear nose
+  { kind: "xwing", w: 60, h: 27, flame: { w: 9, h: 9, art: "kimi" } },
+  { kind: "tie", w: 48, h: 27, flame: { w: 9, h: 9, art: "kimi" } },
+  { kind: "falcon", w: 60, h: 27, flame: { w: 9, h: 9, art: "claude" } },
+  { kind: "destroyer", w: 60, h: 27, flame: { w: 9, h: 9, art: "claude" } },
+  { kind: "ywing", w: 60, h: 27, flame: { w: 9, h: 9, art: "claude" } },
+  { kind: "awing", w: 60, h: 21, flame: { w: 9, h: 9, art: "kimi" } },
 ];
 // Hull color per agent app: art/ships/<tint>/ (tools/gen_sprites.py TINTS). Escorts get the same color.
 const TINT = { "claude-code": "claude", codex: "codex", "kimi-code": "kimi", antigravity: "agy" };

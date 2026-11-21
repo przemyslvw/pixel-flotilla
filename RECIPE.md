@@ -89,8 +89,12 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   the agent's color, plum bridge), interceptor 48x21 (dart), shuttle 36x15,
   frigate 57x27 (twin booms on a spine), hauler 57x21 (cargo pods above and below), manta 51x27
   (crescent wing, tips swept forward), scout 36x15 (round pod with a probe), lancer 60x21 (spear
-  nose). All are top views; no hull is wider than 60 px. Flames are 2-frame gold/white sprites
-  behind the hull (the newer hulls borrow the cruiser's, interceptor's or shuttle's).
+  nose). Six Star Wars hulls join them: X-Wing 60x27 (open S-foils and wingtip cannons), TIE Fighter
+  48x27 (dark hexagonal solar panels), Millennium Falcon 60x27 (round hull, mandibles, offset
+  cockpit), Star Destroyer 60x27 (dagger hull and command tower), Y-Wing 60x27 (twin engine
+  nacelles and an exposed spine), A-Wing 60x21 (compact wedge). All are top views; no hull is wider
+  than 60 px. Flames are 2-frame gold/white sprites behind the hull (the newer hulls borrow the
+  cruiser's, interceptor's or shuttle's).
 - **Agent colors**: the shape is drawn at random, the color comes from the agent's `app`:
   `claude-code` orange `#d97757` (stripes `#f2b08e`), `codex` green `#74aa9c` (`#b4d8cb`),
   `kimi-code` white `#f2f2f2` with black `#141414` stripes (the "K") and windows in the logo's
@@ -291,7 +295,7 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   ship's label; with an agent waiting for permission, a red `!` blinks over its ship; a finished
   agent's ship sits by the home planet with a gold check. Idle and done ships use the original dock.
 - With `calm: true`, stars, rocks and resting ships stay still.
-- Two agents never share a hull while fewer than nine agents run.
+- Two agents never share a hull while fewer than fifteen agents run.
 - A Claude ship is orange whatever hull it drew; a Kimi ship is white with black stripes.
 - `hc run --name kimi-test -- kimi -p ...` started from an agent's terminal adds a patrolling Kimi
   ship until the run ends.

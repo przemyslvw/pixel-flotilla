@@ -7,8 +7,9 @@ little ship.
 
 ![Pixel Flotilla](preview.png)
 
-- **Every agent is a ship.** It gets a random hull when it shows up (one of eight, all
-  seen from above: cruiser, interceptor, shuttle, frigate, hauler, manta, scout, lancer), a different one from the others while there are enough, and keeps it:
+- **Every agent is a ship.** It gets a random hull when it shows up (one of fourteen, all
+  seen from above: cruiser, interceptor, shuttle, frigate, hauler, manta, scout, lancer, X-Wing,
+  TIE Fighter, Millennium Falcon, Star Destroyer, Y-Wing, A-Wing), a different one from the others while there are enough, and keeps it:
   a Claude Code agent with the hook for its whole session (a new session or `/clear` draws a
   new ship), other agents for as long as their terminal lives, also across Herdr restarts.
   The hull's color tells the agent, after its logo: Claude orange, Codex green, Kimi white
@@ -42,9 +43,9 @@ little ship.
   saturated colors.
 - **English or Polish** labels, picked from your system language (`FLOTILLA_LANG=en|pl` forces one).
 
-The palette is inspired by the pixel space shooter *Power of Ten* (laikaproj, 2023). All art here
-is original, drawn by the scripts in `tools/`; nothing is taken from the game, and this project is
-not affiliated with it.
+The palette is inspired by the pixel space shooter *Power of Ten* (laikaproj, 2023). All pixel art
+is drawn by the scripts in `tools/`; nothing is taken from the game, and this project is not
+affiliated with it. The fleet includes pixel renditions of six Star Wars ships.
 
 ## Install
 
