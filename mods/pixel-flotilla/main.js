@@ -28,7 +28,7 @@ import { View, div, image, PathBuilder, Background } from "gpui-kit";
 import { emit, particle, GO } from "./fx.js";
 import { COMET, untilQuarter, due, comet, shootingStar, shower, blinks, veil, ember } from "./sky.js";
 import { clock, demoClock, timeState, sameTime, MOON, FAR, PLACE, NIGHT_COLOR } from "./time.js";
-import { agents, terminals, run, theme, checking, readTextFile, home, exec, props, shared, setShared } from "herdr";
+import { agents, terminals, run, theme, checking, readTextFile, home, exec, props, shared, setShared, settings } from "herdr";
 
 const ART = "mods/pixel-flotilla/art";
 const H = 108; // the default strip's height, matches the layout block and band.png
@@ -61,9 +61,15 @@ const overhang = (s) => {
   const r = (TILT_MAX * Math.PI) / 180;
   return Math.ceil((s.w * Math.sin(r) + s.h * Math.cos(r) - s.h) / 2) + BOB;
 };
-// One label line at text_size 10, zoom 1 (18 px measured at zoom 1.1). Mod text follows the zoom,
-// the hulls don't: line() scales it by the zoom, read off the block's height.
-const LINE = 16.5;
+// One label line at text_size 10, in the mod's own px (18 screen px measured at zoom 1.1). The zoom
+// scales text, hulls and positions alike, so this never changes.
+const LINE = 17;
+// on_size_change reports the block in zoomed px, while everything the mod draws is scaled by the zoom
+// once more: divide it out, or at zoom 1.1 the strip looks 10% wider and ships fly past its right edge.
+const unzoom = (size) => {
+  const z = Number(settings()?.zoom) || 1;
+  return { width: size.width / z, height: size.height / z };
+};
 const shooter = (act) => act?.act === "run" || act?.act === "test";
 const FRESH = 15 * 60 * 1000; // older activity is ignored
 const HULL_KEY = "pixel-flotilla.hulls.v3"; // bump the version to make everyone draw again; shared: { "s:<session>" | "t:<terminal>": { kind, seen } }
@@ -481,9 +487,9 @@ export default class Flotilla extends View {
     return { l: x - 30, t: y - top, r: x + s.w + 30, b: y + s.h + 3 + lines * this.line() };
   }
 
-  // A label line's height: the block is H (or COMPACT_H) px at zoom 1 and grows with the zoom.
+  // A label line's height.
   line() {
-    return Math.ceil(LINE * Math.max(1, this.size.height / (this.compact ? COMPACT_H : H)));
+    return LINE;
   }
 
   free(a, x, y) {
@@ -823,7 +829,7 @@ export default class Flotilla extends View {
     }
 
     return div().id("root").relative().size_full().overflow_hidden().bg("#2f1f28")
-      .on_size_change((size, cx) => { this.size = size; this.setTime(this.timeNow(), cx); this.retarget(); cx.notify(); })
+      .on_size_change((size, cx) => { this.size = unzoom(size); this.setTime(this.timeNow(), cx); this.retarget(); cx.notify(); })
       .child(image(`${ART}/band.png`).absolute().left(0).top(0).w(Math.max(2700, w)).h(H))
       .children(this.tint())
       .children(this.stars.map((st) => {
