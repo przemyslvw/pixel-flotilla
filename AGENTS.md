@@ -36,6 +36,10 @@ mods/pixel-flotilla/                 mod pasa ze statkami; art/ = sprite'y i tł
                                      fx.js = efekty statków, sky.js = eventy nieba co kwadrans,
                                      time.js = obrót Ziemi wg UTC, księżyc z fazą, odległa planeta i odcień nieba wg zegara
 mods/pixel-flotilla-spaces/          klon spaces z avatarami w kolorach motywu
+mods/pixel-flotilla-agenda/          chip agendy w pasku statusu: zaplanowane wznowienia sesji (toast + klik);
+                                     wpisy dodaje tools/agenda.py i skill /zaplanuj (integrations/claude-code/skills/)
+tests/                               testy agendy: TZ=Europe/Warsaw node --test tests/agenda.test.mjs,
+                                     python3 -m unittest discover -s tests
 integrations/claude-code/            hook aktywności Claude (async); dowiązany z ~/.claude/hooks/,
                                      zapisuje ~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json
 tools/                               gen_bg.py, gen_sprites.py (Pillow), install.sh;
