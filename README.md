@@ -41,6 +41,11 @@ little ship.
 - **A warm terminal theme:** dark plum background, parchment text, a gold cursor and accent,
   sixteen muted ANSI colors. Space avatars use the same muted palette instead of the stock
   saturated colors.
+- **An agenda in the status bar.** Plan a Claude Code session to come back on a later day
+  (`tools/agenda.py add --in 5d --title …`, or `/zaplanuj` in Claude Code). On the day, or the
+  first time Herdr starts after it, a toast says so; clicking it opens a tab in the same folder
+  running `claude --resume <session>` with your note as the first message. The chip on the right
+  of the status bar shows what is due and opens the list (Open, +1 day, Done, and Open again for the last items opened).
 - **English or Polish** labels, picked from your system language (`FLOTILLA_LANG=en|pl` forces one).
 
 The palette is inspired by the pixel space shooter *Power of Ten* (laikaproj, 2023). All pixel art
@@ -95,6 +100,20 @@ It runs in the background (`async`), so it never slows Claude down, and does not
 Herdr. It writes `~/.local/state/pixel-flotilla/<terminal>.json`, which the mod reads once a
 second while a Claude Code agent works.
 
+### Agenda (optional)
+
+```sh
+tools/agenda.py add --in 5d --title "Finish the login refactor" --task "Check PR #42, then step 3 of docs/PLAN.md."
+tools/agenda.py add --at "2026-12-14 10:00" --title "Release notes" --new --task "Write the release notes for v2."
+tools/agenda.py list            # also: snooze <id> (+1 day) or --in 2d, done <id>, rm <id>
+```
+
+Run from inside Claude Code (its Bash tool), `add` resumes that session by default
+(`$CLAUDE_CODE_SESSION_ID`, else the activity hook's file); `--new` starts a fresh `claude`,
+`--shell` opens a plain shell. Day counts land at 09:00. `tools/install.sh --integrations` also
+links the `/zaplanuj` skill, which lets Claude write the entry for you. Items live in
+`~/.local/state/pixel-flotilla-agenda/agenda.json`. Nothing starts without a click.
+
 ## What it reads and runs
 
 - The activity files above, if the hook is installed.
@@ -104,6 +123,9 @@ second while a Claude Code agent works.
   offline: the moon's phase and the sun's altitude are computed).
 - The themed Spaces clone retains the stock behavior: read-only Git queries in space folders,
   folder watches, and `hc` machine discovery/management through Herdr.
+- The agenda chip reads and writes `~/.local/state/pixel-flotilla-agenda/agenda.json` (a folder
+  watch plus a check once a minute), runs `mkdir -p` and `sh` (language) once, `test -d` on the
+  item's folder before opening it, and opens tabs (on this computer) only when you click.
 - No direct network calls; remote machines use Herdr's existing connections.
 
 ## Remake the art

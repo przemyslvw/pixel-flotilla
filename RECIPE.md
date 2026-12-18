@@ -23,7 +23,16 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   `#3a2631d0`. Space avatars use muted theme cyan, gold, blue, pink, green and red instead of
   the stock saturated avatar palette.
 - **Tab bar** (42 px, `tabs`) and **status bar** (28 px, `workspace-status`) as in Herdr's
-  default layout, in the theme's chrome.
+  default layout, in the theme's chrome. The status bar is a row: `workspace-status` (weight 1)
+  and a 280 px **agenda chip** (`pixel-flotilla-agenda`) on the right: a 13 px `clock.svg`, then
+  "2 due · <first title>" in `foreground` with the clock in `blocked`, or "Thu 10 Dec 09:00 ·
+  <title>" in `muted` for the next item, or "Agenda" with a `dim` clock when nothing is planned;
+  "Agenda file unreadable" with a `blocked` clock while the file can't be parsed. Hover `hover`, same `chrome` background and top border as the status bar.
+- **Agenda list**: a 470 px popup at the pointer (`popover`), a header (clock, "Agenda", count),
+  one 54 px row per pending item, soonest first: the time ("today 09:00", "3 days ago"; `blocked`
+  when due, else `muted`), the title, the folder and argv in `dim`, and three `raised` buttons
+  Open / +1 day / Done; then, if any, "Recently opened" (`dim`) with the last three items done,
+  each with when it was done and Open again; a `dim` hint line at the bottom.
 - **Panes**: cards with radius 10, gap 8, 8 px padding around the work area, a 1 px `border`
   border and a 1 px gold focus border, a 30 px `pane` header, `lone: true`. Pane background
   `#2f1f2873` and `terminal_opacity: 0.6`, so the scene shows faintly through the text.
@@ -226,6 +235,28 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   and emit effects so their state remains visible. Of the sky events only the comet stays, with a
   still tail, no flash, no sparks and no reaction from the fleet.
 
+- **Agenda**: items come from `~/.local/state/pixel-flotilla-agenda/agenda.json` (format in
+  `mods/pixel-flotilla-agenda/agenda.js`), re-read on a folder watch and once a minute. Each
+  pending item whose time has passed gets one toast per run of the chip's copy for each due time
+  (so again after a restart or layout switch, until it is opened or done; a snoozed item gets a
+  new toast when its new time comes, keyed `id@due`). The toast's action is the mod command
+  `pixel-flotilla-agenda.open-<id>`: the chip checks the folder exists (`test -d`; if not, an
+  error toast and the item stays pending), opens a tab with the item's folder, its argv and its
+  task as the first message, always on this computer: `tab.new` in the local space whose folder
+  matches, else the shown space if it is local, else the first local space, else `space.new`
+  with `machine: ""` (never the shown space on another machine) and marks the item done; if that write fails, an error toast
+  says the item may come back. Open in the list sends the chip the same command and closes the
+  popup at once; Open again (`reopen-<id>`) opens a done item the same way and leaves it done.
+  The chip handles one command at a time, so a second click for the same item finds it done and
+  does nothing (no second tab). A file that can't be read (permissions) counts as unreadable. +1 day moves an
+  item a day at its own time of day, on the local wall clock (an overdue item to the first such
+  time still ahead); Done marks it done; if either can't be written, an error toast says so. A
+  click for an item that is gone from the file gives a warning toast; one already done (a second
+  click, the CLI) does nothing; Open again on an item planned again from the CLI says so; while the file is unreadable a click opens nothing and says so;
+  a command that throws gives an error toast and the chip keeps listening. Writes use `writeTextFile` with the text just read, retried if the file changed
+  in between (a read error stops the write, it is never taken for a missing file); `tools/agenda.py` re-reads the file just before its rename and starts over if it
+  changed. `pixel-flotilla-agenda.show` opens the list.
+
 ## Built from
 
 - `layouts/Pixel-Flotilla.json`: Herdr's `main` layout with root `theme: "Pixel-Flotilla"`,
@@ -246,6 +277,23 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - `mods/pixel-flotilla-spaces/`: the shipped `spaces` mod with only its avatar `MARK` palette
   changed to the theme colors and a `checking()` guard before machine polling and timers. Its stock
   Git queries, folder watches, machine management and `hc` behavior are unchanged.
+- `mods/pixel-flotilla-agenda/`: `main.js` (one `View`: the chip, or the list with props
+  `{list: true}`), `agenda.js` (pure: parse, sort, snooze, the en/pl words and dates spelled by
+  hand), `mod.json` (`place: "none"`). Uses `readTextFile`, `writeTextFile`, `watchFolder`,
+  `notify` with an action, `nextCommand`, `openOverlay`, `run("tab.new")`, `spaces()`, `exec` for
+  `mkdir -p` and the language, `checking()`. The layouts wrap `status` in a row
+  `{id: "status-bar", resizable: false, size: {px: 28}}` with the block
+  `{id: "agenda", size: {px: 280}, content: {mod: "pixel-flotilla-agenda"}}`.
+- `tools/agenda.py` (standard library): `add`, `list`, `snooze`, `done`, `rm`; writes the file
+  atomically (temp file and rename, after checking nobody wrote since it read) and drops done
+  items after 30 days. `snooze <id>` matches +1 day (wall clock, so 09:00 stays 09:00 across a
+  daylight saving change); `snooze <id> --in 2d` counts from now. `add --at` in the past warns
+  and adds an item due at once; `--in` and `--at` together are refused.
+- `tests/agenda.test.mjs` (`TZ=Europe/Warsaw node --test tests/agenda.test.mjs`) for
+  `agenda.js`, `tests/test_agenda_cli.py` (`python3 -m unittest discover -s tests`) for the CLI
+  on a throwaway HOME, including a write by the mod in the middle of a CLI change.
+  `integrations/claude-code/skills/zaplanuj/SKILL.md`: a Claude Code skill that writes an entry
+  for the current session through it.
 - `integrations/claude-code/pixel-flotilla-activity.py`: a Claude Code command hook, `async`,
   for the ten events listed in the README; it maps tools to activities (Edit/Write: build,
   Read/Grep/Glob: scan, Bash: run or test, WebSearch/WebFetch: web) and writes the file
@@ -286,6 +334,12 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 - At 40 px radius small islands (Japan, the UK, New Zealand) are a few pixels or drop out under
   the coast noise; the strip shows only the planet's right slice, so a given continent is in view
   for a few hours around its noon.
+- A notification action is a command without data, so the agenda puts the item id in the mod
+  command's name (`open-<id>`); it reaches the chip only while a layout with the chip is shown.
+- Resuming a Claude session that is still open in another terminal runs two copies of it.
+- The toasts come from the chip's copy: in a layout without the chip there are no agenda toasts.
+- Herdr's docs don't say how `tab.new`'s `task` meets a dialog the agent shows first (Claude's
+  "trust this folder?" in a new folder with `--new`); check that by hand before relying on it.
 - Only Claude Code has the activity hook; other agents show their status only.
 - A Kimi or agy child's ship always says working: Herdr has no status for it, only whether its terminal
   is live. Each run is a new terminal, so it draws a new hull every time.
@@ -302,6 +356,11 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   ship's label; with an agent waiting for permission, a red `!` blinks over its ship; a finished
   agent's ship sits by the home planet with a gold check. Idle and done ships use the original dock.
 - With `calm: true`, stars, rocks and resting ships stay still.
+- `tools/agenda.py add --at <an hour ago> --title t --shell` makes the chip read "1 due · t" and
+  posts a toast within a second; clicking it opens a shell tab in that folder and the item shows
+  `[done]` in `tools/agenda.py list --all`; the list shows it under "Recently opened". An item
+  whose folder is gone gives an error toast and stays pending. `herdr-app check` passes for
+  `pixel-flotilla-agenda`, and both test files pass (13 node tests, 16 Python tests).
 - Two agents never share a hull while fewer than fifteen agents run.
 - A Claude ship is orange whatever hull it drew; a Kimi ship is white with black stripes.
 - `hc run --name kimi-test -- kimi -p ...` started from an agent's terminal adds a patrolling Kimi

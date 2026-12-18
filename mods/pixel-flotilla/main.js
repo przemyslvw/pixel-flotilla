@@ -9,7 +9,7 @@
 // working: patrols; blocked: holds with a red "!"; done: at the home planet with a gold check;
 // idle: docked. Click a ship to show its agent.
 // Kimi or agy started by another agent with `hc run` (a child terminal named kimi-*/agy-* or running
-// kimi/agy) reports no status, so it isn't in agents(): it gets a Kimi or agy ship that patrols while its terminal lives;
+// kimi/agy) reports no status, so it isn't in agents(): it gets its ship that patrols while its terminal lives;
 // a click peeks at its terminal.
 // Claude Code agents with the pixel-flotilla hook (integrations/claude-code in the repo) act out
 // what they do: think, scan (read), build (edit), run (bash), test, web, compact; plus subagent escorts.
@@ -158,17 +158,16 @@ const frameB = (el, period) => el.loop("opacity", { from: 7, to: -6, period, eas
 
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-// Agents another agent starts with `hc run` report no status, so they aren't in agents().
-// A child terminal is one of them when it's named <prefix>-* (the kimi-sprawdz skill, agy-*)
-// or has the command in argv (also inside `sh -c "... agy -p ..."`).
-const KIDS = [
-  { app: "kimi-code", name: /^kimi-/, cmd: /(^|[\s/;&|(])kimi(\s|$)/, fallback: "kimi" },
-  { app: "antigravity", name: /^agy-/, cmd: /(^|[\s/;&|(])agy(\s|$)/, fallback: "agy" },
-];
-const kidApp = (t) => KIDS.find((k) => k.name.test(t.name ?? "") || (t.argv ?? []).some((s) => k.cmd.test(String(s))));
+// Child terminals running an agent CLI that reports no status: named <cmd>-* (the kimi-sprawdz,
+// agy-sprawdz and agy-grafika skills) or with <cmd> as a command in argv.
+const KID_APPS = [
+  { cmd: "kimi", app: "kimi-code" },
+  { cmd: "agy", app: "antigravity" },
+].map((k) => ({ ...k, name: new RegExp(`^${k.cmd}-`), argv: new RegExp(`(^|[\\s/;&|(])${k.cmd}(\\s|$)`) }));
+const kidApp = (t) => KID_APPS.find((k) => k.name.test(t.name ?? "") || (t.argv ?? []).some((s) => k.argv.test(String(s))));
 
-// Kimi and agy children of agents, as agents: always working while live (no status of their own).
-function childAgents(list) {
+// Kimi and agy children of agents, as agents: always working while live (they report no status of their own).
+function childKids(list) {
   const known = new Set(list.map((a) => a.address));
   const kids = [];
   for (const t of terminals()) {
@@ -177,7 +176,7 @@ function childAgents(list) {
     if (!k) continue;
     const parent = list.find((a) => a.address === t.parent);
     kids.push({ address: t.address, app: k.app, status: "working", kid: true, focused: false,
-      space_name: parent?.space_name ?? k.fallback, tab_name: parent?.tab_name ?? "", title: t.name || k.fallback });
+      space_name: parent?.space_name ?? k.cmd, tab_name: parent?.tab_name ?? "", title: t.name || k.cmd });
   }
   return kids;
 }
@@ -636,7 +635,7 @@ export default class Flotilla extends View {
   list() {
     if (this.demo) return this.demoSky ? DEMO_SKY : this.demoFx ? DEMO_FX : DEMO;
     const list = agents();
-    return [...list, ...childAgents(list)];
+    return [...list, ...childKids(list)];
   }
 
   // Whose ship it is: the Claude session when the hook told us, else the terminal.
