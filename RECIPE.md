@@ -147,9 +147,9 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   one row at top 26.
 - **Click** a ship: `agent.focus {terminal}`. Hover: tooltip `space / tab: title (status)`.
 - **Kimi and agy children**: Kimi or agy started by an agent with `hc run` (a live terminal in
-  `terminals()` with a `parent`, named `kimi-*`/`agy-*` or with `kimi`/`agy` as a command in its argv)
-  reports no status, so it isn't in `agents()`. It still gets a Kimi- or agy-colored ship labeled with
-  its parent's space that patrols as
+  `terminals()` with a `parent`, named `kimi-*`/`agy-*` or with `kimi`/`agy` as a command in its argv,
+  also inside `sh -c "..."`) reports no status, so it isn't in `agents()`. It still gets a Kimi- or
+  agy-colored ship labeled with its parent's space that patrols as
   `working` while the terminal lives and leaves when it ends; a click runs `terminal.peek {terminal}`.
 - **With the Claude Code hook**, while Herdr says a Claude agent is working, its activity file
   (`~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json`, polled every 1 s, ignored when older
