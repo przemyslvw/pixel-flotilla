@@ -42,18 +42,20 @@ tests/                               testy agendy: TZ=Europe/Warsaw node --test 
                                      python3 -m unittest discover -s tests
 integrations/claude-code/            hook aktywności Claude (async); dowiązany z ~/.claude/hooks/,
                                      zapisuje ~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json
-tools/                               gen_bg.py, gen_sprites.py (Pillow), install.sh;
+tools/                               gen_bg.py, gen_sprites.py, gen_preview.py (Pillow), install.sh;
                                      earth-land.png = maska lądów Ziemi (Natural Earth 1:110m),
                                      wypalana przez gen_earth_map.py z GeoJSON
-README.md, RECIPE.md, preview.png    opis dla ludzi, brief dla agentów, zrzut do galerii
+README.md, RECIPE.md                 opis dla ludzi, brief dla agentów
+screenshot.png, preview.png          prawdziwy zrzut okna; plakat do galerii (tools/gen_preview.py)
 ```
 
 - README i RECIPE po angielsku (galeria). Po zmianie zachowania zaktualizuj RECIPE.
 - Eventy nieba (kometa :00, gwiazda :15/:45, rój :30) oglądamy przez props
   `{"demo": "sky"}`; okno musi być na wierzchu (zasłonięte najpewniej nie rysuje przejść
   i kometa „znika” - obserwacja z 2026-11-19, niepotwierdzona w dokumentacji).
-- `preview.png` robimy w trybie demo (props bloku `flotilla`: `{"demo": true, "lang": "en"}`),
+- `screenshot.png` robimy w trybie demo (props bloku `flotilla`: `{"demo": true, "lang": "en"}`),
   w osobnym space i z ukrytym sidebarem - bez prywatnych nazw, maili i treści rozmów.
+  Potem `python3 -I tools/gen_preview.py screenshot.png preview.png` składa z niego plakat.
 - Nowe, osobne layouty/mody: unikalna nazwa, żeby nie kolidowały z wbudowanymi ani z galerii.
 
 ## Jak pracujemy
