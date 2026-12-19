@@ -7,6 +7,10 @@ little ship.
 
 ![Pixel Flotilla](preview.png)
 
+The picture above is the gallery poster. Here is the real window, as it looks in Herdr:
+
+![Pixel Flotilla in the Herdr window](screenshot.png)
+
 - **Every agent is a ship.** It gets a random hull when it shows up (one of fourteen, all
   seen from above: cruiser, interceptor, shuttle, frigate, hauler, manta, scout, lancer, X-Wing,
   TIE Fighter, Millennium Falcon, Star Destroyer, Y-Wing, A-Wing), a different one from the others while there are enough, and keeps it:
@@ -133,12 +137,15 @@ links the `/zaplanuj` skill, which lets Claude write the entry for you. Items li
 ```sh
 python3 -I tools/gen_bg.py mods/pixel-flotilla/art/bg.png
 python3 -I tools/gen_sprites.py mods/pixel-flotilla/art
+python3 -I tools/gen_preview.py screenshot.png preview.png
 ```
 
 Both need Pillow. Ships, flames, badges, the home planet (48 frames of one turn), the moon's
 8 phases, the far ringed planet and the asteroids are drawn in `tools/gen_sprites.py` on small
 grids, upscaled x3. The planet's land comes from `tools/earth-land.png`, a 360x180 mask baked
 from Natural Earth's public-domain 1:110m land polygons by `tools/gen_earth_map.py`.
+`tools/gen_preview.py` builds the gallery poster from `bg.png` and the real demo-mode
+`screenshot.png`: the fleet strip upscaled x3, the whole window as an inset, and a headline.
 
 ## License
 

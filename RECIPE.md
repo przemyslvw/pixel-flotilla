@@ -8,6 +8,10 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
 
 ![Pixel Flotilla](preview.png)
 
+`preview.png` is a poster for the gallery; the real window looks like this:
+
+![Pixel Flotilla in the Herdr window](screenshot.png)
+
 ## What you see
 
 - **Palette** (everything uses these): plum `#6b4958`, dark plum `#4e3440`, deep plum `#3a2631`,
@@ -299,7 +303,8 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   Read/Grep/Glob: scan, Bash: run or test, WebSearch/WebFetch: web) and writes the file
   atomically under a lock.
 - `tools/gen_bg.py`, `tools/gen_sprites.py` (Pillow) draw all the art; `tools/install.sh`
-  copies the files into Herdr's home.
+  copies the files into Herdr's home. `tools/gen_preview.py` makes `preview.png`, a poster
+  for the gallery, from `bg.png` and the real window shot `screenshot.png` (demo mode).
 
 ## Watch out
 
