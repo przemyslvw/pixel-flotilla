@@ -306,6 +306,26 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   copies the files into Herdr's home. `tools/gen_preview.py` makes `preview.png`, a poster
   for the gallery, from `bg.png` and the real window shot `screenshot.png` (demo mode).
 
+### Matrix Falls (the second layout)
+
+`layouts/Matrix-Falls.json` is the same tree with the theme `Matrix-Falls`, its own background image,
+`pixel-flotilla-spaces` with `{"marks": "theme"}` (avatars take the theme's ansi colors), and the mod
+`matrix-falls` in place of `pixel-flotilla` in the 108 px strip.
+
+- The falls are text: `.frames()` over whole blocks of glyphs, one element per shade (head, body,
+  tail), each frame one row further down. `.loop()` can't do it, it swings there and back.
+- Three sheets (41, 37 and 53 columns, 170, 110 and 70 ms a row) repeat across the strip. Compute a
+  sheet once and keep it small: Herdr interrupts a render that runs too long.
+- The glyphs are a font in `mods/matrix-falls/fonts/` on A-Z, a-z, 0-9. It must have a full name and a
+  PostScript name (name IDs 4 and 6), or Herdr skips it without an error in `status`.
+- `agents()` with status working, blocked or done, plus Kimi/agy child terminals, share the width evenly;
+  a new one comes down from above. Idle ones are left out.
+- The figures blend in: drawn at 70% over a half-dark patch with soft sides, under the fastest sheet of
+  water, their lower rows dissolved. One of the crew at a time is a woman with a mass of black curls
+  (`art/woman-*`): she keeps her agent while it is there, then the next newcomer gets the figure. Labels sit above that sheet on their own dark pool.
+  Everyone is in the falls' green, only blocked ones are red; `{"colors": true}` tints them per agent.
+- Activity comes from the same hook files.
+
 ## Watch out
 
 - Herdr loads images only from real files in its home: copy, don't symlink.

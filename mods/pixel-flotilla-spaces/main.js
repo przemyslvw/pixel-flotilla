@@ -5,7 +5,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, checking } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, checking, props } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -49,7 +49,8 @@ async function both(a, b) {
   return done.map((d) => d.value);
 }
 
-// Space avatars use the muted Pixel Flotilla terminal palette.
+// Space avatars use the muted Pixel Flotilla terminal palette; layout props {"marks": "theme"}
+// take the theme's own colors instead (Matrix Falls).
 const MARK = { ansi6: "#86b8a8", ansi3: "#dcb860", ansi4: "#8c9bc4", ansi5: "#c98aa6", ansi2: "#a9b56e", ansi1: "#d97a6c" };
 
 // A space speaks up only when something in it needs you.
@@ -446,7 +447,7 @@ export default class Spaces extends View {
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+    const fill = color.startsWith("#") ? color : ((props()?.marks === "theme" ? null : MARK[color]) ?? t[color]);
     return v_flex()
       .relative()
       .id(`space-${w.id}`)

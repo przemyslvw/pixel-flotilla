@@ -38,6 +38,9 @@ mods/pixel-flotilla/                 mod pasa ze statkami; art/ = sprite'y i tł
 mods/pixel-flotilla-spaces/          klon spaces z avatarami w kolorach motywu
 mods/pixel-flotilla-agenda/          chip agendy w pasku statusu: zaplanowane wznowienia sesji (toast + klik);
                                      wpisy dodaje tools/agenda.py i skill /zaplanuj (integrations/claude-code/skills/)
+layouts/Matrix-Falls.*, themes/Matrix-Falls.json  drugi layout: ta sama budowa, paleta Matrixa
+mods/matrix-falls/                   wodospad kodu z aktywnymi agentami; falls.js = klatki tekstu (`frames`),
+                                     fonts/ i art/ generuje tools/gen_matrix.py (python3 -P, Pillow + fontTools)
 tests/                               testy agendy: TZ=Europe/Warsaw node --test tests/agenda.test.mjs,
                                      python3 -m unittest discover -s tests
 integrations/claude-code/            hook aktywności Claude (async); dowiązany z ~/.claude/hooks/,

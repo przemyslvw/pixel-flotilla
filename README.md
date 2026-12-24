@@ -56,6 +56,23 @@ The palette is inspired by the pixel space shooter *Power of Ten* (laikaproj, 20
 is drawn by the scripts in `tools/`; nothing is taken from the game, and this project is not
 affiliated with it. The fleet includes pixel renditions of six Star Wars ships.
 
+## Matrix Falls
+
+The same window in black and green, as a second layout: `Matrix-Falls`. Under the terminals a
+waterfall of code comes down instead of space, and only the agents that are up to something stand
+in it, as green figures in suits and dark glasses, half dissolved in the code (one of them a woman with a mass of black curls):
+
+- **Working**: code falls behind the figure and in front of it, faster or slower by what the agent
+  does. The label names the agent and its space. Subagents are copies behind it (with the activity hook below).
+- **Needs you**: the figure and its stream turn red, the only other color; the stream
+  freezes, and a "!" blinks.
+- **Done**: a slow green stream and a check.
+- **Idle**: not in the falls; the sidebar still lists it.
+
+Click a figure to go to its agent. Switch with `herdr-app do layout.switch --name Matrix-Falls`.
+Props of the `falls` block: `{"demo": true}`, `{"calm": true}` (nothing moves), `{"lang": "en"}`,
+`{"colors": true}` (each figure and stream in its agent's color).
+
 ## Install
 
 Ask your agent to add `herdr.dev/layouts/przemyslvw/pixel-flotilla`, or:
@@ -146,6 +163,12 @@ grids, upscaled x3. The planet's land comes from `tools/earth-land.png`, a 360x1
 from Natural Earth's public-domain 1:110m land polygons by `tools/gen_earth_map.py`.
 `tools/gen_preview.py` builds the gallery poster from `bg.png` and the real demo-mode
 `screenshot.png`: the fleet strip upscaled x3, the whole window as an inset, and a headline.
+
+Matrix Falls' glyph font, background and figures come from one script (Pillow and fontTools):
+
+```sh
+python3 -P tools/gen_matrix.py mods/matrix-falls
+```
 
 ## License
 
