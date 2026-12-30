@@ -118,6 +118,19 @@ Run from inside Claude Code (its Bash tool), `add` resumes that session by defau
 links the `/zaplanuj` skill, which lets Claude write the entry for you. Items live in
 `~/.local/state/pixel-flotilla-agenda/agenda.json`. Nothing starts without a click.
 
+### Yesterday's sessions (optional)
+
+```sh
+tools/rano.py list              # sessions of the last working day; --days 7 for more
+tools/rano.py open 1a2b3c4d     # a Herdr tab running claude --resume, by id prefix
+```
+
+Closing the Herdr window keeps terminals running, turning the computer off does not. This
+finds the Claude Code sessions you had, in every project, and opens the ones you pick with
+their history, without sending them anything. `tools/install.sh --integrations` also links it
+as the `/rano` skill. It reads Claude Code's transcripts in `~/.claude/projects` and its list of
+running sessions, and writes nothing.
+
 ## What it reads and runs
 
 - The activity files above, if the hook is installed.

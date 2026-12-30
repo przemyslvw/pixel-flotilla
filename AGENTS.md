@@ -40,6 +40,7 @@ mods/pixel-flotilla-agenda/          chip agendy w pasku statusu: zaplanowane wz
                                      wpisy dodaje tools/agenda.py i skill /zaplanuj (integrations/claude-code/skills/)
 tests/                               testy agendy: TZ=Europe/Warsaw node --test tests/agenda.test.mjs,
                                      python3 -m unittest discover -s tests
+tools/rano.py                        sesje Claude z ostatniego dnia pracy -> zakładki Herdr (skill /rano, obok /zaplanuj)
 integrations/claude-code/            hook aktywności Claude (async); dowiązany z ~/.claude/hooks/,
                                      zapisuje ~/.local/state/pixel-flotilla/<HC_TERMINAL_ID>.json
 tools/                               gen_bg.py, gen_sprites.py, gen_preview.py (Pillow), install.sh;

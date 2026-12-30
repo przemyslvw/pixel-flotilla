@@ -4,7 +4,7 @@
 #
 #   tools/install.sh                 layouts, theme and mod
 #   tools/install.sh --integrations  also links the Claude Code activity hook to ~/.claude/hooks
-#                                    and the /zaplanuj agenda skill to ~/.claude/skills
+#                                    and the /zaplanuj and /rano skills to ~/.claude/skills
 set -eu
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -37,6 +37,8 @@ if [ "${1:-}" = "--integrations" ]; then
   mkdir -p "$HOME/.claude/skills"
   ln -sfn "$repo/integrations/claude-code/skills/zaplanuj" "$HOME/.claude/skills/zaplanuj"
   echo "Linked ~/.claude/skills/zaplanuj (the agenda skill)"
+  ln -sfn "$repo/integrations/claude-code/skills/rano" "$HOME/.claude/skills/rano"
+  echo "Linked ~/.claude/skills/rano (yesterday's sessions)"
   echo "Now register it in ~/.claude/settings.json (see README: Activity hook)."
 fi
 

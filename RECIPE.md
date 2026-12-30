@@ -298,6 +298,12 @@ flies, waits, returns and docks with its status. Original art in a palette inspi
   on a throwaway HOME, including a write by the mod in the middle of a CLI change.
   `integrations/claude-code/skills/zaplanuj/SKILL.md`: a Claude Code skill that writes an entry
   for the current session through it.
+- `tools/rano.py` (standard library, `tests/test_rano_cli.py`): `list` reads the transcripts in
+  `~/.claude/projects` for the last day with work before today (days end at 04:00) and leaves out
+  sessions a live process holds (`~/.claude/sessions`, pid plus start time); `open <id>...` runs
+  `tab.new` in the local space of the session's folder, else `space.new`, with
+  `claude --resume <id>` and `focus: false`. `integrations/claude-code/skills/rano/SKILL.md`
+  is the Claude Code skill that shows the list and opens what the person picks.
 - `integrations/claude-code/pixel-flotilla-activity.py`: a Claude Code command hook, `async`,
   for the ten events listed in the README; it maps tools to activities (Edit/Write: build,
   Read/Grep/Glob: scan, Bash: run or test, WebSearch/WebFetch: web) and writes the file
